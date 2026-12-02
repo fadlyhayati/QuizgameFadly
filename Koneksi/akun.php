@@ -55,6 +55,42 @@ function siapkanKolomGoogleAuth($conn)
     }
 }
 
+function siapkanKolomEmailVerified($conn)
+{
+    $hasil = mysqli_query($conn, "SHOW COLUMNS FROM users LIKE 'email_verified'");
+    if (!$hasil) {
+        return false;
+    }
+
+    $ada = mysqli_num_rows($hasil) > 0;
+    mysqli_free_result($hasil);
+    if ($ada) {
+        return true;
+    }
+
+    try {
+        if (!mysqli_query(
+            $conn,
+            "ALTER TABLE users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 1"
+        )) {
+            return false;
+        }
+    } catch (mysqli_sql_exception $exception) {
+        if ((int) $exception->getCode() !== 1060) {
+            error_log("Gagal menyiapkan kolom verifikasi email: " . $exception->getMessage());
+            return false;
+        }
+    }
+
+    $hasil = mysqli_query($conn, "SHOW COLUMNS FROM users LIKE 'email_verified'");
+    if (!$hasil) {
+        return false;
+    }
+    $ada = mysqli_num_rows($hasil) > 0;
+    mysqli_free_result($hasil);
+    return $ada;
+}
+
 function siapkanTabelAkun($conn)
 {
     $sqlUsers = "CREATE TABLE IF NOT EXISTS users (
@@ -72,6 +108,7 @@ function siapkanTabelAkun($conn)
         kelurahan_desa VARCHAR(100) NULL,
         google_id VARCHAR(191) NULL,
         auth_provider VARCHAR(30) NOT NULL DEFAULT 'local',
+        email_verified TINYINT(1) NOT NULL DEFAULT 1,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
@@ -95,6 +132,19 @@ function siapkanTabelAkun($conn)
             ON UPDATE CASCADE ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
+    $sqlEmailOtp = "CREATE TABLE IF NOT EXISTS email_otp_registrasi (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        email VARCHAR(191) NOT NULL,
+        otp_hash VARCHAR(255) NOT NULL,
+        payload_json LONGTEXT NOT NULL,
+        expires_at DATETIME NOT NULL,
+        attempts TINYINT NOT NULL DEFAULT 0,
+        last_sent_at DATETIME NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_email_otp_registrasi_email (email)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
     try {
         if (mysqli_query($conn, $sqlUsers) !== true) {
             return false;
@@ -104,7 +154,15 @@ function siapkanTabelAkun($conn)
             return false;
         }
 
+        if (!siapkanKolomEmailVerified($conn)) {
+            return false;
+        }
+
         if (mysqli_query($conn, $sqlLog) !== true) {
+            return false;
+        }
+
+        if (mysqli_query($conn, $sqlEmailOtp) !== true) {
             return false;
         }
 

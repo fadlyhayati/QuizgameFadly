@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=20261126-2">
+    <link rel="stylesheet" href="style.css?v=20261202-1">
     
     <title>Quiz Game</title>
 </head>
@@ -125,6 +125,7 @@
             <button class="close-button" type="button" aria-label="Tutup">&times;</button>
             <h2>Daftar Akun</h2>
             <form class="register-form" id="registerForm">
+                <div id="registrationFields">
                 <div class="form-group">
                     <label for="namaLengkap">Nama Lengkap</label>
                     <input type="text" id="namaLengkap" name="nama_lengkap" autocomplete="name" maxlength="120" required>
@@ -189,7 +190,31 @@
                 <p class="address-api-message" id="regionApiMessage" role="status" hidden></p>
                 <button class="text-button manual-address-button" id="useManualAddressButton" type="button">Isi alamat secara manual</button>
 
-                <button class="submit-button" type="submit">Daftar dan Masuk</button>
+                <button class="submit-button" type="submit">Daftar dan Lanjutkan</button>
+                </div>
+                <section class="otp-panel" id="otpPanel" aria-labelledby="otpHeading" hidden>
+                    <h3 id="otpHeading">Verifikasi Email</h3>
+                    <p>Kami mengirim kode ke <strong id="otpEmail"></strong>. Periksa folder Inbox / Spam.</p>
+                    <label class="otp-label" for="otpInput">Kode OTP 6 digit</label>
+                    <input
+                        class="otp-input"
+                        type="text"
+                        id="otpInput"
+                        inputmode="numeric"
+                        pattern="[0-9]{6}"
+                        maxlength="6"
+                        autocomplete="one-time-code"
+                        aria-describedby="otpMessage"
+                        disabled
+                        required
+                    >
+                    <button class="submit-button" id="verifyOtpButton" type="button">Verifikasi &amp; Masuk</button>
+                    <button class="text-button otp-resend-button" id="resendOtpButton" type="button" disabled>
+                        Kirim Ulang Kode (60 detik)
+                    </button>
+                    <button class="text-button otp-back-button" id="backToRegisterButton" type="button">Ubah Email / Kembali</button>
+                    <p class="login-message" id="otpMessage" role="status" aria-live="polite" hidden></p>
+                </section>
                 <div class="auth-divider"><span>atau</span></div>
                 <a class="google-auth-button" href="Koneksi/google-auth.php?mode=register">
                     <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -206,6 +231,6 @@
             </form>
         </div>
     </div>
-    <script src="quiz-app.js?v=20261126-2"></script>
+    <script src="quiz-app.js?v=20261202-1"></script>
 </body>
 </html>

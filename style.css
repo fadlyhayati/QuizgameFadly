@@ -575,6 +575,80 @@ body.modal-open {
     width: 480px;
 }
 
+#registrationFields[hidden],
+.otp-panel[hidden] {
+    display: none;
+}
+
+.otp-panel {
+    padding: 2px 0 18px;
+    text-align: center;
+}
+
+.otp-panel h3 {
+    margin: 0 0 10px;
+    color: #c9c0ff;
+    font-size: 20px;
+}
+
+.otp-panel > p:first-of-type {
+    margin: 0 0 20px;
+    color: #d6d7e5;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.otp-panel > p:first-of-type strong {
+    color: #fff;
+}
+
+.otp-label {
+    display: block;
+    margin-bottom: 8px;
+    color: #d6d7e5;
+    font-size: 14px;
+}
+
+.otp-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 13px 10px;
+    border: 1px solid rgba(204, 207, 232, .35);
+    border-radius: 8px;
+    color: #fff;
+    background: rgba(255, 255, 255, .06);
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 9px;
+    text-align: center;
+}
+
+.otp-input:focus {
+    outline: none;
+    border-color: #b9adff;
+    box-shadow: 0 0 0 3px rgba(185, 173, 255, .14);
+}
+
+.otp-resend-button,
+.otp-back-button {
+    display: block;
+    margin: 16px auto 0;
+    font-size: 14px;
+}
+
+.otp-resend-button:disabled {
+    color: #9698ad;
+    cursor: not-allowed;
+    text-decoration: none;
+}
+
+.otp-back-button {
+    margin-top: 12px;
+}
+
 .login-box h2 {
     margin: 0 0 22px;
     color: #fff;

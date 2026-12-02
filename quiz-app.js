@@ -8,6 +8,17 @@ var tombolLihatPassword = document.querySelector('.toggle-password');
 var pesanLogin = document.querySelector('#loginMessage');
 var formDaftar = document.querySelector('#registerForm');
 var pesanDaftar = document.querySelector('#registerMessage');
+var registrationFields = document.querySelector('#registrationFields');
+var otpPanel = document.querySelector('#otpPanel');
+var otpEmail = document.querySelector('#otpEmail');
+var otpInput = document.querySelector('#otpInput');
+var otpMessage = document.querySelector('#otpMessage');
+var verifyOtpButton = document.querySelector('#verifyOtpButton');
+var resendOtpButton = document.querySelector('#resendOtpButton');
+var backToRegisterButton = document.querySelector('#backToRegisterButton');
+var emailOtpPending = '';
+var csrfToken = '';
+var otpCountdownTimer = null;
 var negaraInput = document.querySelector('#negara');
 var pesanApiNegara = document.querySelector('#countryApiMessage');
 var pesanApiWilayah = document.querySelector('#regionApiMessage');
@@ -170,6 +181,86 @@ function tampilkanErrorApiWilayah() {
     tampilkanAlamatManual(
         'Data wilayah sedang tidak tersedia. Alamat manual sudah diaktifkan; Anda tetap dapat menyelesaikan pendaftaran.'
     );
+}
+
+function ambilTokenCsrf() {
+    if (csrfToken) {
+        return Promise.resolve(csrfToken);
+    }
+
+    return fetch('Koneksi/account-api.php?action=token-csrf', {
+        headers: { 'Accept': 'application/json' }
+    }).then(function (response) {
+        return response.json().then(function (data) {
+            if (!response.ok || !data.success || !data.csrf_token) {
+                throw new Error(data.message || 'Token keamanan tidak dapat disiapkan. Muat ulang halaman.');
+            }
+            csrfToken = data.csrf_token;
+            return csrfToken;
+        });
+    });
+}
+
+function kirimAksiAkun(action, data) {
+    return ambilTokenCsrf().then(function (token) {
+        data.csrf_token = token;
+        return fetch('Koneksi/account-api.php?action=' + encodeURIComponent(action), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+    }).then(function (response) {
+        return response.json().then(function (data) {
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Permintaan belum dapat diproses.');
+            }
+            return data;
+        });
+    });
+}
+
+function aturCountdownOtp(seconds) {
+    if (otpCountdownTimer !== null) {
+        window.clearInterval(otpCountdownTimer);
+    }
+
+    var sisa = Math.max(0, seconds);
+    resendOtpButton.disabled = sisa > 0;
+    resendOtpButton.textContent = sisa > 0
+        ? 'Kirim Ulang Kode (' + sisa + ' detik)'
+        : 'Kirim Ulang Kode';
+
+    if (sisa === 0) {
+        otpCountdownTimer = null;
+        return;
+    }
+
+    otpCountdownTimer = window.setInterval(function () {
+        sisa -= 1;
+        resendOtpButton.disabled = sisa > 0;
+        resendOtpButton.textContent = sisa > 0
+            ? 'Kirim Ulang Kode (' + sisa + ' detik)'
+            : 'Kirim Ulang Kode';
+        if (sisa <= 0) {
+            window.clearInterval(otpCountdownTimer);
+            otpCountdownTimer = null;
+        }
+    }, 1000);
+}
+
+function tampilkanPanelOtp(email, cooldown) {
+    emailOtpPending = email;
+    otpEmail.textContent = email;
+    otpInput.value = '';
+    otpInput.disabled = false;
+    registrationFields.hidden = true;
+    otpPanel.hidden = false;
+    otpMessage.hidden = true;
+    aturCountdownOtp(cooldown);
+    otpInput.focus();
 }
 
 function ambilDariApiLokal(tipe, kode) {
@@ -427,30 +518,78 @@ formDaftar.addEventListener('submit', function (event) {
         dataDaftar[nama] = nilai;
     });
 
-    fetch('Koneksi/account-api.php?action=daftar', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        },
-        body: JSON.stringify(dataDaftar)
-    })
-        .then(function (response) {
-            return response.json().then(function (data) {
-                return { ok: response.ok, data: data };
-            });
-        })
+    kirimAksiAkun('daftar', dataDaftar)
         .then(function (hasil) {
-            if (!hasil.ok) {
-                throw new Error(hasil.data.message || 'Pendaftaran gagal. Periksa kembali data Anda.');
+            if (hasil.requires_otp) {
+                pesanDaftar.hidden = true;
+                tampilkanPanelOtp(hasil.email, hasil.resend_cooldown || 60);
+                return;
             }
-
-            window.location.href = hasil.data.redirect;
+            window.location.href = hasil.redirect;
         })
         .catch(function (error) {
             pesanDaftar.textContent = error.message || 'Tidak dapat terhubung ke server. Coba lagi.';
             pesanDaftar.hidden = false;
         });
+});
+
+otpInput.addEventListener('input', function () {
+    otpInput.value = otpInput.value.replace(/\D/g, '').slice(0, 6);
+});
+
+verifyOtpButton.addEventListener('click', function () {
+    otpMessage.hidden = true;
+    if (!/^\d{6}$/.test(otpInput.value)) {
+        otpMessage.textContent = 'Masukkan kode OTP yang terdiri dari 6 digit.';
+        otpMessage.hidden = false;
+        otpInput.focus();
+        return;
+    }
+
+    verifyOtpButton.disabled = true;
+    kirimAksiAkun('verifikasi-otp', {
+        email: emailOtpPending,
+        otp: otpInput.value
+    }).then(function (hasil) {
+        window.location.href = hasil.redirect;
+    }).catch(function (error) {
+        otpMessage.textContent = error.message || 'Verifikasi belum berhasil. Coba lagi.';
+        otpMessage.hidden = false;
+    }).then(function () {
+        verifyOtpButton.disabled = false;
+    });
+});
+
+resendOtpButton.addEventListener('click', function () {
+    if (resendOtpButton.disabled || !emailOtpPending) {
+        return;
+    }
+
+    resendOtpButton.disabled = true;
+    otpMessage.hidden = true;
+    kirimAksiAkun('kirim-ulang-otp', { email: emailOtpPending })
+        .then(function (hasil) {
+            otpMessage.textContent = hasil.message;
+            otpMessage.hidden = false;
+            aturCountdownOtp(hasil.resend_cooldown || 60);
+        })
+        .catch(function (error) {
+            otpMessage.textContent = error.message || 'Kode belum dapat dikirim ulang. Coba lagi.';
+            otpMessage.hidden = false;
+            resendOtpButton.disabled = false;
+        });
+});
+
+backToRegisterButton.addEventListener('click', function () {
+    if (otpCountdownTimer !== null) {
+        window.clearInterval(otpCountdownTimer);
+        otpCountdownTimer = null;
+    }
+    otpPanel.hidden = true;
+    otpInput.disabled = true;
+    registrationFields.hidden = false;
+    otpMessage.hidden = true;
+    pesanDaftar.hidden = true;
 });
 
 var parameterHalaman = new URLSearchParams(window.location.search);
