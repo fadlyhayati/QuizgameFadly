@@ -6,6 +6,23 @@ $password = getenv("DB_PASSWORD");
 $database = getenv("DB_NAME");
 $portValue = getenv("DB_PORT");
 
+$serverHost = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '';
+$isLocalhost = PHP_SAPI === 'cli'
+    || preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i', $serverHost) === 1;
+
+if (
+    $isLocalhost &&
+    ($host === false || $host === '') &&
+    ($username === false || $username === '') &&
+    ($database === false || $database === '')
+) {
+    $host = '127.0.0.1';
+    $username = 'root';
+    $password = '';
+    $database = 'client_serveradin';
+    $portValue = '3306';
+}
+
 if ($portValue === false || $portValue === '') {
     $port = 3306;
 } elseif (!ctype_digit($portValue) || (int) $portValue < 1 || (int) $portValue > 65535) {

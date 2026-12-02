@@ -436,7 +436,7 @@ function apiLengkapiProfilGoogle()
     apiKirimRespons(200, array(
         "success" => true,
         "message" => "Profil berhasil dilengkapi.",
-        "redirect" => "Dashboard/Beranda.php"
+        "redirect" => "Beranda.php"
     ));
 }
 
