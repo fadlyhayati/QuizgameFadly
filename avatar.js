@@ -390,6 +390,37 @@
             context.fill();
         }
 
+        if (presentation.handRaised) {
+            var raisedSide = facing === 'down' || facing === 'left' ? -1 : 1;
+            var wave = Math.sin(Date.now() / 360) * 2.2;
+            var shoulderX = raisedSide * 11;
+            var elbowX = raisedSide * 20;
+            var handX = raisedSide * (19 + wave);
+            context.save();
+            context.lineCap = 'round';
+            context.lineJoin = 'round';
+            context.strokeStyle = shirt;
+            context.lineWidth = 6;
+            context.beginPath();
+            context.moveTo(shoulderX, -34);
+            context.lineTo(elbowX, -51);
+            context.lineTo(handX, -68);
+            context.stroke();
+            context.fillStyle = skin;
+            context.beginPath();
+            context.arc(handX, -71, 5, 0, Math.PI * 2);
+            context.fill();
+            context.strokeStyle = skin;
+            context.lineWidth = 2;
+            for (var finger = -2; finger <= 2; finger += 1) {
+                context.beginPath();
+                context.moveTo(handX + finger * 1.8, -73);
+                context.lineTo(handX + finger * 2.4, -79 - (2 - Math.abs(finger)) * 1.5);
+                context.stroke();
+            }
+            context.restore();
+        }
+
         if (label) {
             var tones = {
                 self: ['rgba(16, 20, 39, .88)', '#f1ecff'],
@@ -417,6 +448,10 @@
                 context.fillStyle = '#c9d6e8';
                 context.font = '600 8px system-ui, sans-serif';
                 context.fillText(subtitle, 0, -67, 138);
+            }
+            if (presentation.handRaised) {
+                context.font = '16px system-ui, sans-serif';
+                context.fillText('✋', 0, -103);
             }
         }
         context.restore();

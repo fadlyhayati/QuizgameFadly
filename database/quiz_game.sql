@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
     nama_lengkap VARCHAR(120) NOT NULL,
     email VARCHAR(191) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    role ENUM('admin', 'pembuat_soal', 'user') NOT NULL DEFAULT 'user',
+    role ENUM('admin', 'pembuat_soal', 'dosen', 'user') NOT NULL DEFAULT 'user',
     asal_daerah VARCHAR(150) NOT NULL,
     jenis_kelamin VARCHAR(20) NULL,
     negara VARCHAR(100) NOT NULL DEFAULT 'Indonesia',
@@ -119,11 +119,13 @@ CREATE TABLE IF NOT EXISTS sesi_kuis (
 
 CREATE TABLE IF NOT EXISTS posisi_pemain (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    sesi_id BIGINT UNSIGNED NOT NULL,
+    sesi_id BIGINT UNSIGNED NULL,
     user_id BIGINT UNSIGNED NOT NULL,
     pos_x INT NOT NULL DEFAULT 200,
     pos_y INT NOT NULL DEFAULT 200,
     arah VARCHAR(10) NOT NULL DEFAULT 'down',
+    angkat_tangan TINYINT(1) NOT NULL DEFAULT 0,
+    angkat_tangan_at DATETIME NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -135,6 +137,47 @@ CREATE TABLE IF NOT EXISTS posisi_pemain (
         ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_posisi_pemain_user
         FOREIGN KEY (user_id) REFERENCES users (id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kelas_podium (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ruang_key VARCHAR(40) NOT NULL,
+    presenter_user_id BIGINT UNSIGNED NULL,
+    presenter_nama VARCHAR(150) NULL,
+    is_presenting TINYINT(1) NOT NULL DEFAULT 0,
+    presenting_started_at DATETIME NULL,
+    materi_judul VARCHAR(200) NULL,
+    materi_tipe ENUM('none','pdf','images') NOT NULL DEFAULT 'none',
+    materi_files_json LONGTEXT NULL,
+    current_slide INT NOT NULL DEFAULT 1,
+    total_slides INT NOT NULL DEFAULT 0,
+    camera_active TINYINT(1) NOT NULL DEFAULT 0,
+    camera_updated_at BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_kelas_podium_ruang (ruang_key),
+    KEY idx_kelas_podium_presenting (is_presenting),
+    CONSTRAINT fk_kelas_podium_presenter FOREIGN KEY (presenter_user_id) REFERENCES users (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kelas_pertanyaan (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ruang_key VARCHAR(40) NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    nama_pengirim VARCHAR(150) NOT NULL,
+    pertanyaan TEXT NOT NULL,
+    jawaban TEXT NULL,
+    dijawab_oleh VARCHAR(150) NULL,
+    status ENUM('menunggu','terjawab') NOT NULL DEFAULT 'menunggu',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    answered_at DATETIME NULL,
+    PRIMARY KEY (id),
+    KEY idx_kelas_pertanyaan_ruang_status (ruang_key, status, created_at),
+    KEY idx_kelas_pertanyaan_ruang_created (ruang_key, created_at),
+    KEY idx_kelas_pertanyaan_created (created_at),
+    CONSTRAINT fk_kelas_pertanyaan_user FOREIGN KEY (user_id) REFERENCES users (id)
         ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -234,6 +277,16 @@ INSERT IGNORE INTO users
 VALUES
     ('Pemilik Bank Soal', 'quiz-seed@invalid.local', '!disabled!',
      'pembuat_soal', 'Indonesia');
+
+INSERT IGNORE INTO users
+    (nama_lengkap, email, password_hash, role, asal_daerah, email_verified)
+VALUES
+    ('Dosen Pengajar', 'dosen@kuis.local',
+     '$2y$10$1UYU0czQ3/H5Bpq5MtVGsekTZySrHpgDu5ygIVg/UNkQUPpcaQP9u',
+     'dosen', 'Indonesia', 1);
+
+INSERT IGNORE INTO kelas_podium (ruang_key)
+VALUES ('ruang_kelas'), ('lab_komputer'), ('aula_kampus'), ('lab_sains');
 
 -- Bank Soal aktif untuk instalasi baru: 12 soal awal + 38 Revisi D + 5 soal Agama (55).
 SET @pembuat_id = COALESCE(

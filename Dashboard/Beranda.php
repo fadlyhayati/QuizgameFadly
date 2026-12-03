@@ -7,7 +7,7 @@ if (empty($_SESSION['akun_id'])) {
     exit();
 }
 
-if (($_SESSION['role'] ?? '') !== 'user') {
+if (!in_array(($_SESSION['role'] ?? ''), array('user', 'dosen', 'pembuat_soal', 'admin'), true)) {
     $tujuan = ($_SESSION['role'] ?? '') === 'admin'
         ? "Admin.php"
         : "PembuatSoal.php";
@@ -18,8 +18,9 @@ if (($_SESSION['role'] ?? '') !== 'user') {
 require_once __DIR__ . "/../Koneksi/koneksi.php";
 require_once __DIR__ . "/../Koneksi/kuis-common.php";
 require_once __DIR__ . "/../Koneksi/avatar.php";
+require_once __DIR__ . "/../Koneksi/podium-migration.php";
 
-if (!siapkanTabelPesertaKuis($conn)) {
+if (!siapkanTabelPesertaKuis($conn) || !podiumEnsureSchema($conn)) {
     http_response_code(500);
     exit("Database permainan belum siap.");
 }
@@ -162,7 +163,7 @@ $notices = array(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../style.css?v=20261126-2">
+    <link rel="stylesheet" href="../style.css?v=20261203-1">
     <title>Beranda Pemain | Quiz Game</title>
 </head>
 <body class="player-page">
@@ -171,7 +172,7 @@ $notices = array(
         <div class="player-header-actions">
             <div class="player-user">
                 <span class="player-avatar player-avatar-render"><?= avatarSvgHtml($avatarConfig, 'player-avatar-art', 'Avatar ' . $namaPanggilan) ?></span>
-                <span><strong><?= $nama ?></strong><small><?= playerEscape($_SESSION['email'] ?? '') ?></small></span>
+                <span><strong><?= $nama ?></strong><small><?= playerEscape($_SESSION['role'] === 'dosen' ? 'Dosen / Pengajar' : ($_SESSION['role'] === 'pembuat_soal' ? 'Pembuat Soal' : ($_SESSION['role'] === 'admin' ? 'Administrator' : ($_SESSION['email'] ?? '')))) ?></small></span>
             </div>
             <button class="player-profile-button" type="button" id="openAvatarModal">Avatar Saya</button>
             <form action="../Koneksi/auth.php?action=logout" method="post">
@@ -227,6 +228,11 @@ $notices = array(
         </section>
 
         <section class="player-quick-links">
+            <a class="player-quick-card quick-play classroom-entry" href="Kuis.php?mode=kelas">
+                <span class="quick-card-icon">▣</span>
+                <span class="quick-card-copy"><strong>Masuk Ruang Kelas (Tanpa Timer)</strong><small>Masuk ke Gedung Kampus untuk mengajar dan berdiskusi</small></span>
+                <span class="quick-arrow">↗</span>
+            </a>
             <a class="player-quick-card quick-group" href="Kelompok.php">
                 <span class="quick-card-icon">♧</span>
                 <span class="quick-card-copy"><strong>Kelompok</strong><small>Kelola anggota dan sesi bersama</small></span>
@@ -285,7 +291,7 @@ $notices = array(
         </section>
         <?php require __DIR__ . "/AvatarModal.php"; ?>
     </main>
-    <script src="../avatar.js?v=20261126-2" defer></script>
+    <script src="../avatar.js?v=20261203-1" defer></script>
     <?php if ($lengkapiProfilGoogle): ?>
         <div class="login-modal" id="googleProfileModal" role="dialog" aria-modal="true" aria-labelledby="googleProfileTitle">
             <section class="login-box register-box">

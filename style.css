@@ -4467,6 +4467,11 @@ body.modal-open {
     background: rgba(77,174,207,.1);
 }
 
+.admin-role-badge.role-dosen {
+    color: #8ce2b2;
+    background: rgba(58,164,119,.12);
+}
+
 .admin-role-form {
     display: flex;
     align-items: center;
@@ -4906,6 +4911,422 @@ body.modal-open {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
+    .classroom-entry {
+        grid-column: 1 / -1;
+        border-color: rgba(107, 213, 171, .42);
+        background: linear-gradient(120deg, rgba(33, 99, 86, .94), rgba(38, 63, 95, .96));
+    }
+
+    .world-hud-card > .class-mode-badge {
+        max-width: 220px;
+        margin-top: 7px;
+        color: #8ce2b2;
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+    .teacher-podium-button {
+        position: absolute;
+        z-index: 4;
+        top: 105px;
+        right: 18px;
+        border-color: rgba(129, 224, 186, .38);
+        color: #b7f4d8;
+    }
+
+    .teacher-podium-button[hidden],
+    .world-raise-hand[hidden] {
+        display: none;
+    }
+
+    .world-raise-hand {
+        position: absolute;
+        z-index: 4;
+        top: 155px;
+        right: 18px;
+        border-color: rgba(255, 215, 132, .36);
+    }
+
+    .world-raise-hand[aria-pressed="true"] {
+        color: #19172a;
+        background: #ffe28a;
+    }
+}
+
+.teacher-podium-button,
+.world-raise-hand {
+    position: absolute;
+    z-index: 4;
+    right: 24px;
+}
+
+.teacher-podium-button {
+    top: 118px;
+    border-color: rgba(129, 224, 186, .38);
+    color: #b7f4d8;
+}
+
+.world-raise-hand {
+    top: 168px;
+    border-color: rgba(255, 215, 132, .36);
+}
+
+.teacher-podium-button[hidden],
+.world-raise-hand[hidden] {
+    display: none;
+}
+
+.class-presentation-dialog {
+    width: min(1120px, calc(100vw - 24px));
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    color: #f5f4ff;
+    background: transparent;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.class-presentation-dialog::backdrop {
+    background: rgba(6, 8, 23, .82);
+    backdrop-filter: blur(7px);
+}
+
+.class-presentation-card {
+    position: relative;
+    display: grid;
+    gap: 14px;
+    padding: clamp(16px, 3vw, 28px);
+    border: 1px solid rgba(220, 213, 255, .18);
+    border-radius: 20px;
+    background:
+        radial-gradient(ellipse at 10% 0, rgba(161, 137, 255, .14), transparent 42%),
+        #11152d;
+    user-select: text;
+    -webkit-user-select: text;
+    touch-action: pan-y;
+}
+
+.class-presentation-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.class-presentation-header h2 {
+    margin: 8px 0 4px;
+    font-size: clamp(20px, 4vw, 28px);
+}
+
+.class-presentation-header p {
+    margin: 0;
+    color: #b9bdd1;
+    font-size: 12px;
+}
+
+.class-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    color: #11152d;
+    background: #7ef0b8;
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.class-live-badge::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #258d67;
+}
+
+.presentation-close {
+    width: 38px;
+    height: 38px;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 11px;
+    color: #fff;
+    background: rgba(255,255,255,.07);
+    font-size: 25px;
+    cursor: pointer;
+}
+
+.presentation-stage {
+    position: relative;
+    display: grid;
+    min-height: min(58vh, 550px);
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    background: #080b17;
+    touch-action: pan-y;
+}
+
+.presentation-slide {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    width: 100%;
+    min-height: inherit;
+    place-items: center;
+}
+
+.presentation-slide img,
+.presentation-slide canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 58vh;
+    object-fit: contain;
+}
+
+.presentation-slide p {
+    color: #d3c9ff;
+    font-size: 14px;
+}
+
+.presentation-camera {
+    position: absolute;
+    z-index: 4;
+    right: 14px;
+    bottom: 14px;
+    width: min(24%, 220px);
+    aspect-ratio: 4 / 3;
+    border: 2px solid rgba(126, 240, 184, .8);
+    border-radius: 12px;
+    background: #11152d;
+    object-fit: cover;
+    box-shadow: 0 8px 25px rgba(0,0,0,.4);
+}
+
+.presentation-slide-indicator {
+    position: absolute;
+    z-index: 5;
+    top: 12px;
+    left: 12px;
+    padding: 6px 9px;
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px;
+    color: #fff;
+    background: rgba(15, 19, 42, .78);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.presentation-camera-buffer {
+    pointer-events: none;
+}
+
+.presenter-tools,
+.class-interactions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.presenter-tools[hidden],
+.class-interactions [hidden] {
+    display: none;
+}
+
+.presenter-tools [hidden] {
+    display: none;
+}
+
+.presenter-tools button,
+.presentation-upload,
+.class-interactions button {
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid rgba(220, 213, 255, .2);
+    border-radius: 10px;
+    color: #eeeaff;
+    background: rgba(255,255,255,.07);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.presenter-tools .presentation-end-button {
+    border-color: rgba(255, 108, 126, .55);
+    color: #fff;
+    background: linear-gradient(110deg, #c73950, #a9223a);
+    box-shadow: 0 5px 16px rgba(166, 31, 54, .25);
+}
+
+.presentation-upload input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+.class-interactions {
+    align-items: flex-start;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,.1);
+}
+
+.class-interaction-section {
+    display: grid;
+    flex: 1 1 300px;
+    min-width: 0;
+    gap: 7px;
+}
+
+.class-interactions.is-presenter .class-interaction-section {
+    flex-basis: 340px;
+}
+
+.class-interaction-heading {
+    color: #d6ceff;
+    font-size: 12px;
+}
+
+.class-interaction-empty {
+    margin: 0;
+    color: #aeb2c9;
+    font-size: 12px;
+}
+
+.class-interactions form {
+    display: grid;
+    flex: 1 1 260px;
+    gap: 7px;
+}
+
+.class-interactions textarea,
+.class-answer-form input {
+    width: 100%;
+    min-height: 66px;
+    padding: 10px;
+    border: 1px solid rgba(205, 207, 232, .2);
+    border-radius: 10px;
+    color: #f5f4ff;
+    background: rgba(12, 16, 36, .72);
+    font: inherit;
+    font-size: 13px;
+    resize: vertical;
+    touch-action: pan-y;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.class-question-list {
+    display: grid;
+    flex: 1 1 320px;
+    max-height: 240px;
+    gap: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+}
+
+.class-question-item {
+    padding: 10px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px;
+    background: rgba(255,255,255,.04);
+    font-size: 12px;
+}
+
+.class-question-item p {
+    margin: 5px 0;
+    color: #d2d4e4;
+    overflow-wrap: anywhere;
+}
+
+.class-question-item > p:last-of-type {
+    color: #9fe4c2;
+}
+
+.class-answer-form {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+}
+
+.class-answer-form input {
+    min-height: 38px;
+}
+
+.raised-hands-list {
+    display: grid;
+    flex: 1 1 100%;
+    gap: 6px;
+}
+
+.class-interactions.is-presenter .raised-hands-list {
+    min-height: 28px;
+}
+
+.raised-hand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #ffe28a;
+    font-size: 12px;
+}
+
+    @media (max-width: 760px) {
+        .world-raise-hand {
+            top: 195px;
+            right: 12px;
+            min-height: 34px;
+            padding: 0 9px;
+            font-size: 9px;
+        }
+
+        .teacher-podium-button {
+            top: 150px;
+            right: 12px;
+            min-height: 34px;
+            padding: 0 9px;
+            font-size: 9px;
+        }
+
+        .class-presentation-dialog {
+            width: calc(100vw - 12px);
+            max-height: calc(100dvh - 12px);
+            border-radius: 14px;
+        }
+
+        .class-presentation-card {
+            gap: 10px;
+            padding: 14px 12px;
+            border-radius: 14px;
+        }
+
+        .presentation-stage {
+            min-height: 38vh;
+        }
+
+        .presentation-slide img,
+        .presentation-slide canvas {
+            max-height: 38vh;
+        }
+
+        .presentation-camera {
+            right: 7px;
+            bottom: 7px;
+            width: min(25%, 150px);
+        }
+    }
+
+@media (max-width: 640px) {
     .result-data-table th,
     .result-data-table td {
         padding: 9px 6px;
@@ -5345,6 +5766,7 @@ body.world-page {
 .world-hud-left {
     left: 18px;
     flex-direction: column;
+    max-width: min(44vw, 360px);
 }
 
 .world-brand {
@@ -5362,6 +5784,7 @@ body.world-page {
 
 .world-hud-card {
     min-width: 168px;
+    max-width: 100%;
     padding: 12px 14px;
     border: 1px solid rgba(220, 213, 255, .18);
     border-radius: 14px;
@@ -5482,6 +5905,10 @@ body.world-page {
     font-size: 10px;
     font-weight: 800;
     backdrop-filter: blur(12px);
+}
+
+.world-hud-right {
+    max-width: min(48vw, 520px);
 }
 
 .world-menu-buttons {
@@ -6240,5 +6667,126 @@ body.world-page {
     .landing-steps article,
     .group-feature-card {
         padding: 20px;
+    }
+}
+
+.world-action-button[hidden] {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .world-hud-left {
+        max-width: calc(44vw - 8px);
+    }
+
+    .world-hud-right {
+        max-width: calc(49vw - 8px);
+    }
+
+    .world-hud-card {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .world-hud-card > .class-mode-badge {
+        max-width: 100%;
+        font-size: 10px;
+        overflow-wrap: anywhere;
+    }
+
+    .world-session-chip {
+        max-width: 100%;
+    }
+
+    .world-location {
+        top: 205px;
+        max-width: calc(100vw - 24px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .class-presentation-dialog {
+        width: calc(100vw - 10px);
+        max-height: calc(100dvh - 10px);
+        border-radius: 12px;
+    }
+
+    .class-presentation-card {
+        gap: 9px;
+        padding: 12px 10px;
+        border-radius: 12px;
+    }
+
+    .presentation-stage {
+        min-height: 34vh;
+        max-height: 46vh;
+    }
+
+    .presentation-slide img,
+    .presentation-slide canvas {
+        max-height: 34vh;
+    }
+
+    .presentation-camera {
+        right: 6px;
+        bottom: 6px;
+        width: min(24%, 112px);
+        border-radius: 8px;
+    }
+
+    .presentation-slide-indicator {
+        top: 6px;
+        left: 6px;
+        padding: 5px 7px;
+        font-size: 9px;
+    }
+
+    .presenter-tools {
+        align-items: stretch;
+    }
+
+    .presenter-tools button,
+    .presenter-tools .presentation-upload {
+        flex: 1 1 calc(50% - 8px);
+        min-width: 0;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .presenter-tools .presentation-end-button {
+        flex-basis: 100%;
+    }
+
+    .class-interactions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        max-height: 36vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .class-interaction-section {
+        width: 100%;
+    }
+
+    .class-question-list {
+        max-height: 190px;
+    }
+
+    .class-interactions textarea,
+    .class-answer-form input {
+        font-size: 16px;
+    }
+
+    .class-interactions button {
+        min-height: 42px;
+    }
+}
+
+@media (max-width: 760px) and (max-height: 540px) {
+    .world-location {
+        top: 106px;
     }
 }

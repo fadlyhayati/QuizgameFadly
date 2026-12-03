@@ -7,6 +7,69 @@
         return;
     }
 
+    var podiumRoomNames = {
+        ruang_kelas: 'Ruang Kelas',
+        lab_komputer: 'Lab Komputer',
+        aula_kampus: 'Aula Kampus',
+        lab_sains: 'Lab Sains'
+    };
+
+    function podiumRoomKeyForTitle(title) {
+        for (var key in podiumRoomNames) {
+            if (podiumRoomNames[key] === title) {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    function podiumPosition(room) {
+        return {
+            screenY: room.y + 69,
+            podiumY: room.y + 113,
+            interactionY: room.y + 151
+        };
+    }
+
+    function nearbyPodiumRoom() {
+        if (!['dosen', 'pembuat_soal', 'admin'].includes(config.currentRole)) {
+            return null;
+        }
+        var room = currentClassRoom();
+        if (!room) {
+            return null;
+        }
+        var roomData = rooms.find(function (item) {
+            return podiumRoomKeyForTitle(item.title) === room;
+        });
+        if (!roomData) {
+            return null;
+        }
+        var podium = podiumPosition(roomData);
+        var dx = player.x - (roomData.x + roomData.width / 2);
+        var dy = player.y - podium.interactionY;
+        return dx * dx + dy * dy <= 88 * 88 ? room : null;
+    }
+
+    function openPodiumForRoom(room) {
+        if (!room) {
+            return;
+        }
+        var presentationDialog = document.getElementById('classPresentationDialog');
+        presentationDialog.dataset.room = room;
+        var state = classStatus[room];
+        if (state && state.podium.is_presenting) {
+            presentationDialog.showModal();
+            return;
+        }
+        classRequest('mulai_podium', room, {}).then(function () {
+            pollClassRoom(room);
+        }).catch(function (error) {
+            showWorldNotice(error.message);
+            pollClassRoom(room);
+        });
+    }
+
     var config;
     try {
         config = JSON.parse(root.dataset.world || '{}');
@@ -22,7 +85,12 @@
     var worldWidth = 3600;
     var worldHeight = 2400;
     var tileSize = 48;
-    var player = { x: 1800, y: 2040, direction: 'up', walkTime: 0 };
+    var player = {
+        x: config.classMode ? 1750 + (Number(config.playerId) % 8) * 13 : 1800,
+        y: config.classMode ? 1785 + (Math.floor(Number(config.playerId) / 8) % 4) * 14 : 2040,
+        direction: 'up',
+        walkTime: 0
+    };
     var controls = { x: 0, y: 0 };
     var keys = Object.create(null);
     var lastFrame = 0;
@@ -42,6 +110,20 @@
     var sessionFinishRequested = false;
     var frameDelta = 0;
     var sessionDeadlinePerformance = performance.now() + Math.max(0, Number(config.sessionRemaining) || 0) * 1000;
+    var classStatus = Object.create(null);
+    var classStatusInFlight = false;
+    var classStatusTimer = null;
+    var presentationPausedAt = null;
+    var handRaised = false;
+    var handRaisedRoom = null;
+    var localStream = null;
+    var cameraTimer = null;
+    var cameraFrameTimer = null;
+    var cameraPollingRoom = null;
+    var cameraPollGeneration = 0;
+    var activeCameraBuffer = 0;
+    var lastRenderedSlide = '';
+    var pdfPageCounts = Object.create(null);
     var building = { x: 800, y: 260, width: 2000, height: 1460 };
     var mainDoor = { x: 1800, width: 280, open: 0 };
     var rooms = [
@@ -71,11 +153,10 @@
     function createFurnitureObstacles() {
         rooms.forEach(function (room) {
             if (room.title === 'Ruang Kelas') {
-                addFurnitureRect(room.x + room.width / 2 - 54, room.y + 82, 108, 18);
                 for (var desk = 0; desk < 4; desk += 1) {
                     addFurnitureRect(
                         room.x + 52 + (desk % 2) * 145,
-                        room.y + 127 + Math.floor(desk / 2) * 65,
+                        room.y + 165 + Math.floor(desk / 2) * 65,
                         65,
                         22
                     );
@@ -83,7 +164,7 @@
             } else if (room.title === 'Lab Komputer') {
                 for (var station = 0; station < 4; station += 1) {
                     var sx = room.x + 43 + (station % 2) * 150;
-                    var sy = room.y + 112 + Math.floor(station / 2) * 72;
+                    var sy = room.y + 158 + Math.floor(station / 2) * 72;
                     addFurnitureRect(sx, sy, 65, 22);
                     addFurnitureRect(sx + 20, sy - 16, 34, 21);
                 }
@@ -95,12 +176,12 @@
                 addFurnitureRect(room.x + 220, room.y + 136, 65, 22);
             } else if (room.title === 'Aula Kampus') {
                 for (var seat = 0; seat < 4; seat += 1) {
-                    addFurnitureRect(room.x + 48 + (seat % 2) * 145, room.y + 115 + Math.floor(seat / 2) * 55, 74, 20);
+                    addFurnitureRect(room.x + 48 + (seat % 2) * 145, room.y + 170 + Math.floor(seat / 2) * 55, 74, 20);
                 }
             } else if (room.title === 'Lab Sains') {
                 for (var bench = 0; bench < 3; bench += 1) {
-                    addFurnitureRect(room.x + 42 + (bench % 2) * 145, room.y + 112 + Math.floor(bench / 2) * 66, 75, 25);
-                    addFurnitureRect(room.x + 56 + (bench % 2) * 145, room.y + 96 + Math.floor(bench / 2) * 66, 22, 16);
+                    addFurnitureRect(room.x + 42 + (bench % 2) * 145, room.y + 170 + Math.floor(bench / 2) * 66, 75, 25);
+                    addFurnitureRect(room.x + 56 + (bench % 2) * 145, room.y + 154 + Math.floor(bench / 2) * 66, 22, 16);
                 }
             } else if (room.title === 'Kantin') {
                 addFurnitureRect(room.x + 45, room.y + 90, 72, 26);
@@ -109,6 +190,10 @@
             } else if (room.title === 'Mushola') {
                 addFurnitureRect(room.x + room.width / 2 - 28, room.y + 66, 56, 22);
                 addFurnitureRect(room.x + room.width - 74, room.y + 72, 48, 34);
+            }
+            if (podiumRoomKeyForTitle(room.title)) {
+                var podium = podiumPosition(room);
+                addFurnitureRect(room.x + room.width / 2 - 38, podium.podiumY, 76, 26);
             }
         });
     }
@@ -370,18 +455,15 @@
         context.fillText(room.title, room.x + room.width / 2, room.y + 46);
 
         if (room.title === 'Ruang Kelas') {
-            context.fillStyle = '#4f765c';
-            roundRect(context, room.x + room.width / 2 - 54, room.y + 82, 108, 18, 4);
-            context.fill();
             for (var desk = 0; desk < 4; desk += 1) {
                 var dx = room.x + 52 + (desk % 2) * 145;
-                var dy = room.y + 127 + Math.floor(desk / 2) * 65;
+                var dy = room.y + 165 + Math.floor(desk / 2) * 65;
                 drawDesk(dx, dy, '#927054');
             }
         } else if (room.title === 'Lab Komputer') {
             for (var station = 0; station < 4; station += 1) {
                 var sx = room.x + 43 + (station % 2) * 150;
-                var sy = room.y + 112 + Math.floor(station / 2) * 72;
+                var sy = room.y + 158 + Math.floor(station / 2) * 72;
                 drawDesk(sx, sy, '#557184');
                 context.fillStyle = '#273748';
                 roundRect(context, sx + 20, sy - 16, 34, 21, 4);
@@ -404,12 +486,12 @@
             drawDesk(room.x + 220, room.y + 136, '#816653');
         } else if (room.title === 'Aula Kampus') {
             for (var seat = 0; seat < 4; seat += 1) {
-                drawDesk(room.x + 48 + (seat % 2) * 145, room.y + 115 + Math.floor(seat / 2) * 55, '#776b8d');
+                drawDesk(room.x + 48 + (seat % 2) * 145, room.y + 170 + Math.floor(seat / 2) * 55, '#776b8d');
             }
         } else if (room.title === 'Lab Sains') {
             for (var bench = 0; bench < 3; bench += 1) {
                 var bx = room.x + 42 + (bench % 2) * 145;
-                var by = room.y + 112 + Math.floor(bench / 2) * 66;
+                var by = room.y + 170 + Math.floor(bench / 2) * 66;
                 drawDesk(bx, by, '#668879');
                 context.fillStyle = '#d8eee4';
                 context.beginPath();
@@ -457,6 +539,41 @@
                 context.fillStyle = bookColor;
                 context.fillRect(room.x + room.width - 69 + bookIndex * 12, room.y + 77, 9, 23);
             });
+        }
+
+        var podiumKey = podiumRoomKeyForTitle(room.title);
+        if (podiumKey) {
+            var podium = podiumPosition(room);
+            var podiumState = classStatus[podiumKey] && classStatus[podiumKey].podium;
+            var presenterName = podiumState && podiumState.is_presenting ? podiumState.presenter_nama : '';
+            var screenX = room.x + room.width / 2 - 70;
+            var screenY = podium.screenY;
+            context.fillStyle = '#292a35';
+            roundRect(context, screenX - 5, screenY - 5, 150, 43, 4);
+            context.fill();
+            context.fillStyle = presenterName ? '#162d32' : '#35404a';
+            roundRect(context, screenX, screenY, 140, 33, 2);
+            context.fill();
+            context.fillStyle = presenterName ? '#72f0b5' : '#e5e8ed';
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.font = '800 10px system-ui, sans-serif';
+            context.fillText(presenterName ? '● LIVE' : 'PROYEKTOR', room.x + room.width / 2, screenY + 10);
+            context.font = '600 8px system-ui, sans-serif';
+            context.fillText(presenterName || 'Layar Presentasi', room.x + room.width / 2, screenY + 23, 128);
+
+            var podiumX = room.x + room.width / 2 - 38;
+            var podiumY = podium.podiumY;
+            context.fillStyle = '#41332c';
+            roundRect(context, podiumX + 8, podiumY + 8, 60, 25, 4);
+            context.fill();
+            context.fillStyle = room.title === 'Ruang Kelas'
+                ? '#a9794f'
+                : (room.title === 'Lab Komputer' ? '#597b8b' : room.color);
+            roundRect(context, podiumX, podiumY, 76, 22, 4);
+            context.fill();
+            context.fillStyle = 'rgba(255,255,255,.25)';
+            context.fillRect(podiumX + 7, podiumY + 4, 62, 2);
         }
 
         context.strokeStyle = 'rgba(58, 52, 47, .92)';
@@ -709,7 +826,13 @@
             direction,
             walkTime,
             label,
-            { tone: isPlayer ? 'self' : 'other' }
+            {
+                tone: isPlayer ? 'self' : 'other',
+                handRaised: isPlayer ? handRaised : false,
+                subtitle: isPlayer && ['dosen', 'pembuat_soal', 'admin'].indexOf(config.currentRole) !== -1
+                    ? 'Dosen / Pengajar'
+                    : ''
+            }
         );
     }
 
@@ -796,7 +919,501 @@
         }
     }
 
+    function currentClassRoom() {
+        for (var index = 0; index < rooms.length; index += 1) {
+            var room = rooms[index];
+            if (
+                podiumRoomKeyForTitle(room.title) &&
+                player.x >= room.x && player.x <= room.x + room.width &&
+                player.y >= room.y && player.y <= room.y + room.height
+            ) {
+                return podiumRoomKeyForTitle(room.title);
+            }
+        }
+        return null;
+    }
+
+    function classRequest(action, room, fields, files) {
+        var data = new FormData();
+        data.append('aksi', action);
+        data.append('ruang', room);
+        data.append('csrf_token', config.csrf);
+        data.append('mode', config.classMode ? 'kelas' : 'kuis');
+        if (!config.classMode && config.sessionId) {
+            data.append('sesi_id', String(config.sessionId));
+        }
+        Object.keys(fields || {}).forEach(function (key) {
+            data.append(key, String(fields[key]));
+        });
+        if (files) {
+            files.forEach(function (file) { data.append('materi[]', file); });
+        }
+        return fetch(config.classEndpoint, {
+            method: 'POST',
+            body: data,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+        }).then(function (response) {
+            return response.json().catch(function () {
+                throw new Error('Server podium tidak mengirim respons yang valid.');
+            }).then(function (payload) {
+                if (!response.ok || !payload.success) {
+                    throw new Error(payload.message || 'Permintaan podium gagal.');
+                }
+                return payload;
+            });
+        });
+    }
+
+    function createPresentationFileUrl(room, file) {
+        return config.classEndpoint + '?aksi=file_materi&ruang=' +
+            encodeURIComponent(room) + '&file=' + encodeURIComponent(file) + '&v=' + Date.now();
+    }
+
+    function drawPresentationSlide(room, podium) {
+        var stage = document.getElementById('presentationSlide');
+        var files = Array.isArray(podium.files) ? podium.files : [];
+        var slideNumber = Math.max(1, Number(podium.current_slide) || 1);
+        var file = podium.materi_tipe === 'pdf' ? files[0] : files[slideNumber - 1];
+        var totalSlides = pdfPageCounts[file ? file.file : ''] || Number(podium.total_slides) || files.length;
+        document.getElementById('slideCount').textContent = slideNumber + ' / ' + totalSlides;
+        var indicator = document.getElementById('presentationSlideIndicator');
+        var presenter = Number(podium.presenter_user_id) === Number(config.playerId);
+        indicator.hidden = presenter || !totalSlides;
+        indicator.textContent = 'Slide ' + slideNumber + ' / ' + totalSlides;
+        var nextKey = room + ':' + slideNumber + ':' + (file ? file.file : '');
+        if (lastRenderedSlide === nextKey) {
+            return;
+        }
+        lastRenderedSlide = nextKey;
+        stage.replaceChildren();
+        if (!file || totalSlides === 0) {
+            var emptyMessage = document.createElement('p');
+            emptyMessage.textContent = presenter
+                ? "Belum ada materi diunggah. Klik 'Unggah PPT (PDF / Slide Gambar)' untuk mulai menampilkan slide."
+                : 'Menunggu dosen menampilkan materi presentasi...';
+            stage.appendChild(emptyMessage);
+            return;
+        }
+        if (podium.materi_tipe === 'pdf' && window.pdfjsLib) {
+            var loading = document.createElement('p');
+            loading.textContent = 'Memuat halaman PDF...';
+            stage.appendChild(loading);
+            var pdfUrl = createPresentationFileUrl(room, file.file);
+            window.pdfjsLib.getDocument(pdfUrl).promise.then(function (documentPdf) {
+                pdfPageCounts[file.file] = documentPdf.numPages;
+                if (Number(podium.presenter_user_id) === Number(config.playerId) &&
+                    Number(podium.total_slides) !== documentPdf.numPages) {
+                    classRequest('pdf_pages', room, { total: documentPdf.numPages })
+                        .then(function () { pollClassRoom(room); })
+                        .catch(function (error) { console.warn(error.message); });
+                }
+                return documentPdf.getPage(Math.min(slideNumber, documentPdf.numPages));
+            }).then(function (page) {
+                if (lastRenderedSlide !== nextKey) {
+                    return null;
+                }
+                var viewport = page.getViewport({ scale: 1 });
+                var scale = Math.min(1.6, Math.max(.5, (stage.clientWidth - 24) / viewport.width));
+                var scaledViewport = page.getViewport({ scale: scale });
+                var canvasSlide = document.createElement('canvas');
+                canvasSlide.width = Math.ceil(scaledViewport.width);
+                canvasSlide.height = Math.ceil(scaledViewport.height);
+                stage.replaceChildren(canvasSlide);
+                return page.render({ canvasContext: canvasSlide.getContext('2d'), viewport: scaledViewport }).promise;
+            }).catch(function (error) {
+                if (lastRenderedSlide !== nextKey) {
+                    return;
+                }
+                console.error('Halaman PDF tidak dapat dirender.', error);
+                stage.textContent = 'Halaman PDF tidak dapat ditampilkan.';
+            });
+        } else {
+            var image = document.createElement('img');
+            image.alt = 'Slide ' + slideNumber;
+            image.src = createPresentationFileUrl(room, file.file);
+            stage.appendChild(image);
+        }
+    }
+
+    function updatePresentationCamera(room, podium, presenter) {
+        var localVideo = document.getElementById('presentationCameraLocal');
+        var frontCamera = document.getElementById('presentationCamera');
+        var backCamera = document.getElementById('presentationCameraBuffer');
+        if (!podium.is_presenting || !podium.camera_active) {
+            stopCameraFramePolling();
+            localVideo.hidden = true;
+            frontCamera.hidden = true;
+            backCamera.hidden = true;
+            return;
+        }
+        if (presenter && localStream) {
+            stopCameraFramePolling();
+            localVideo.srcObject = localStream;
+            localVideo.hidden = false;
+            frontCamera.hidden = true;
+            backCamera.hidden = true;
+            return;
+        }
+        localVideo.hidden = true;
+        startCameraFramePolling(room);
+    }
+
+    function stopCameraFramePolling() {
+        if (cameraFrameTimer) {
+            window.clearTimeout(cameraFrameTimer);
+            cameraFrameTimer = null;
+        }
+        cameraPollingRoom = null;
+        cameraPollGeneration += 1;
+    }
+
+    function startCameraFramePolling(room) {
+        if (cameraPollingRoom === room) {
+            return;
+        }
+        stopCameraFramePolling();
+        cameraPollingRoom = room;
+        var generation = cameraPollGeneration;
+        var loadFrame = function () {
+            if (generation !== cameraPollGeneration || cameraPollingRoom !== room) {
+                return;
+            }
+            var preload = new Image();
+            preload.onload = function () {
+                if (generation !== cameraPollGeneration || cameraPollingRoom !== room) {
+                    return;
+                }
+                var nextBuffer = activeCameraBuffer === 0 ? 1 : 0;
+                var nextCamera = nextBuffer === 0
+                    ? document.getElementById('presentationCamera')
+                    : document.getElementById('presentationCameraBuffer');
+                var currentCamera = nextBuffer === 0
+                    ? document.getElementById('presentationCameraBuffer')
+                    : document.getElementById('presentationCamera');
+                nextCamera.src = preload.src;
+                nextCamera.hidden = false;
+                currentCamera.hidden = true;
+                activeCameraBuffer = nextBuffer;
+                cameraFrameTimer = window.setTimeout(loadFrame, 200);
+            };
+            preload.onerror = function () {
+                if (generation === cameraPollGeneration && cameraPollingRoom === room) {
+                    cameraFrameTimer = window.setTimeout(loadFrame, 200);
+                }
+            };
+            preload.src = config.classEndpoint + '?aksi=kamera_frame&ruang=' +
+                encodeURIComponent(room) + '&t=' + Date.now();
+        };
+        loadFrame();
+    }
+
+    function updateClassPanel(room, payload) {
+        var podium = payload.podium;
+        classStatus[room] = payload;
+        var ownHandRaised = (payload.hands || []).some(function (hand) {
+            return Number(hand.user_id) === Number(config.playerId);
+        });
+        if (ownHandRaised !== handRaised) {
+            setHandRaised(ownHandRaised, false);
+        }
+        var teacher = Boolean(payload.is_teacher);
+        var presenter = Number(podium.presenter_user_id) === Number(config.playerId);
+        var presenterTools = document.getElementById('presenterTools');
+        var closeButton = document.getElementById('closePresentation');
+        var endButton = document.getElementById('endPresentation');
+        var questionDialog = document.getElementById('classPresentationDialog');
+        var active = Boolean(podium.is_presenting);
+        var canControl = teacher && presenter && active;
+        document.getElementById('classPresentationTitle').textContent = podium.materi_judul || 'Materi Presentasi';
+        document.getElementById('classPresentationByline').textContent = active
+            ? 'LIVE — Dipresentasikan oleh ' + (podium.presenter_nama || 'Dosen') +
+                (presenter ? '' : ' (Hanya dosen penyaji yang dapat menutup layar ini)')
+            : 'Dekati podium untuk mulai mengajar atau unggah materi.';
+        presenterTools.hidden = !canControl;
+        closeButton.hidden = !canControl;
+        endButton.hidden = !canControl;
+        document.getElementById('raiseHand').hidden = !active || presenter;
+        document.getElementById('questionForm').hidden = !active || presenter;
+
+        if (active && !questionDialog.open) {
+            questionDialog.showModal();
+        }
+        if (!active && questionDialog.open) {
+            questionDialog.close();
+            lastRenderedSlide = '';
+        }
+        if (active) {
+            drawPresentationSlide(room, podium);
+        }
+        updatePresentationCamera(room, podium, presenter);
+
+        if (!config.classMode) {
+            var timerLabel = document.getElementById('worldTimerLabel');
+            if (active && presentationPausedAt === null) {
+                presentationPausedAt = performance.now();
+                timerLabel.textContent = 'Timer Dijeda — Dosen Presentasi';
+            } else if (!active && presentationPausedAt !== null) {
+                sessionDeadlinePerformance += performance.now() - presentationPausedAt;
+                presentationPausedAt = null;
+                timerLabel.textContent = 'WAKTU';
+            }
+        }
+        document.querySelector('.class-interactions').classList.toggle('is-presenter', canControl);
+        renderClassInteractions(room, payload, canControl);
+    }
+
+    function renderClassInteractions(room, payload, presenter) {
+        var questionList = document.getElementById('classQuestionList');
+        var handList = document.getElementById('raisedHandsList');
+        var teacher = Boolean(payload.is_teacher);
+        questionList.replaceChildren();
+        var questions = (payload.questions || []).slice().reverse();
+        questions.forEach(function (question) {
+            var item = document.createElement('article');
+            var prompt = document.createElement('p');
+            var author = document.createElement('strong');
+            var response = document.createElement('p');
+            item.className = 'class-question-item';
+            author.textContent = question.name || 'Peserta';
+            prompt.textContent = question.question || '';
+            item.appendChild(author);
+            item.appendChild(prompt);
+            if (question.answer) {
+                response.textContent = (question.answered_by || 'Dosen') + ': ' + question.answer;
+                item.appendChild(response);
+            } else if (teacher) {
+                var form = document.createElement('form');
+                var field = document.createElement('input');
+                var answerButton = document.createElement('button');
+                form.className = 'class-answer-form';
+                field.type = 'text';
+                field.maxLength = 1000;
+                field.required = true;
+                field.placeholder = 'Jawab pertanyaan...';
+                answerButton.type = 'submit';
+                answerButton.textContent = 'Jawab';
+                form.appendChild(field);
+                form.appendChild(answerButton);
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    classRequest('jawab_pertanyaan', room, { id: question.id, jawaban: field.value.trim() })
+                        .then(function () { pollClassRoom(room); })
+                        .catch(function (error) { showWorldNotice(error.message); });
+                });
+                item.appendChild(form);
+            }
+            questionList.appendChild(item);
+        });
+        if (presenter && !questions.length) {
+            var noQuestions = document.createElement('p');
+            noQuestions.className = 'class-interaction-empty';
+            noQuestions.textContent = 'Belum ada pertanyaan dari mahasiswa.';
+            questionList.appendChild(noQuestions);
+        }
+        handList.replaceChildren();
+        var hands = payload.hands || [];
+        handList.hidden = !teacher || (!presenter && !hands.length);
+        hands.forEach(function (hand) {
+            var row = document.createElement('div');
+            var name = document.createElement('span');
+            var lower = document.createElement('button');
+            row.className = 'raised-hand-row';
+            name.textContent = '✋ ' + hand.name;
+            lower.type = 'button';
+            lower.textContent = 'Turunkan';
+            lower.addEventListener('click', function () {
+                classRequest('turunkan_tangan', room, { user_id: hand.user_id })
+                    .then(function () { pollClassRoom(room); })
+                    .catch(function (error) { showWorldNotice(error.message); });
+            });
+            row.appendChild(name);
+            row.appendChild(lower);
+            handList.appendChild(row);
+        });
+        if (presenter && !hands.length) {
+            var noHands = document.createElement('p');
+            noHands.className = 'class-interaction-empty';
+            noHands.textContent = 'Belum ada mahasiswa yang mengangkat tangan.';
+            handList.appendChild(noHands);
+        }
+    }
+
+    function pollClassRoom(room) {
+        if (!room || classStatusInFlight || document.hidden) {
+            return;
+        }
+        classStatusInFlight = true;
+        fetch(config.classEndpoint + '?aksi=status&ruang=' + encodeURIComponent(room), {
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' },
+            cache: 'no-store'
+        }).then(function (response) {
+            if (!response.ok) {
+                throw new Error('Status podium belum dapat dimuat.');
+            }
+            return response.json();
+        }).then(function (payload) {
+            if (!payload.success) {
+                throw new Error(payload.message || 'Status podium belum dapat dimuat.');
+            }
+            updateClassPanel(room, payload);
+        }).catch(function (error) {
+            console.warn(error.message);
+        }).finally(function () {
+            classStatusInFlight = false;
+        });
+    }
+
+    function synchronizeClassStatus() {
+        if (document.hidden) {
+            return;
+        }
+        var room = currentClassRoom();
+        if (!room && document.getElementById('classPresentationDialog').open) {
+            room = document.getElementById('classPresentationDialog').dataset.room || config.classRoom;
+        }
+        if (!room) {
+            document.getElementById('openPodium').hidden = true;
+            classStatusTimer = window.setTimeout(synchronizeClassStatus, 1400);
+            return;
+        }
+        document.getElementById('classPresentationDialog').dataset.room = room;
+        var podiumButton = document.getElementById('openPodium');
+        var isTeacher = ['dosen', 'pembuat_soal', 'admin'].indexOf(config.currentRole) !== -1;
+        podiumButton.hidden = !isTeacher;
+        podiumButton.textContent = 'Podium Mengajar · ' + (podiumRoomNames[room] || 'Ruangan Mengajar');
+        pollClassRoom(room);
+        classStatusTimer = window.setTimeout(synchronizeClassStatus, 1400);
+    }
+
+    function setHandRaised(raised, synchronize) {
+        var changed = handRaised !== Boolean(raised);
+        handRaised = Boolean(raised);
+        if (handRaised) {
+            handRaisedRoom = currentClassRoom() || config.classRoom;
+        }
+        document.getElementById('worldRaiseHand').setAttribute('aria-pressed', handRaised ? 'true' : 'false');
+        document.getElementById('worldRaiseHand').textContent = handRaised ? '✋ Turunkan Tangan' : '✋ Angkat Tangan';
+        document.getElementById('raiseHand').textContent = handRaised ? '✋ Turunkan Tangan' : '✋ Angkat Tangan Kanan';
+        if (changed && synchronize !== false) {
+            var room = handRaised
+                ? handRaisedRoom
+                : (handRaisedRoom || currentClassRoom() || config.classRoom);
+            classRequest('angkat_tangan', room, { raised: handRaised ? 1 : 0 })
+                .catch(function (error) { showWorldNotice(error.message); });
+        }
+        if (!handRaised) {
+            handRaisedRoom = null;
+        }
+    }
+
+    function stopPresenterCamera() {
+        if (cameraTimer) {
+            window.clearTimeout(cameraTimer);
+            cameraTimer = null;
+        }
+        if (localStream) {
+            localStream.getTracks().forEach(function (track) { track.stop(); });
+            localStream = null;
+        }
+        var video = document.getElementById('presentationCameraLocal');
+        video.srcObject = null;
+        video.hidden = true;
+        var toggleCamera = document.getElementById('toggleCamera');
+        if (toggleCamera) {
+            toggleCamera.textContent = 'Nyalakan Kamera Wajah';
+        }
+    }
+
+    function beginPresenterCamera(room) {
+        if (localStream) {
+            return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showWorldNotice('Kamera tidak tersedia di browser ini.');
+            return;
+        }
+        navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+            audio: false
+        }).then(function (stream) {
+            localStream = stream;
+            var video = document.getElementById('presentationCameraLocal');
+            var frame = document.createElement('canvas');
+            video.srcObject = stream;
+            video.hidden = false;
+            frame.width = 280;
+            frame.height = 210;
+            var largeFrameWarningShown = false;
+            return video.play().then(function () {
+                classRequest('kamera_status', room, { active: 1 }).then(function () {
+                    document.getElementById('toggleCamera').textContent = 'Matikan Kamera Wajah';
+                    var uploadFrame = function () {
+                        if (!localStream || localStream !== stream) {
+                            return;
+                        }
+                        if (!video.videoWidth || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+                            cameraTimer = window.setTimeout(uploadFrame, 200);
+                            return;
+                        }
+                        frame.getContext('2d').drawImage(video, 0, 0, 280, 210);
+                        frame.toBlob(function (blob) {
+                            if (!localStream || localStream !== stream) {
+                                return;
+                            }
+                            if (!blob) {
+                                cameraTimer = window.setTimeout(uploadFrame, 200);
+                                return;
+                            }
+                            if (blob.size > 80 * 1024) {
+                                if (!largeFrameWarningShown) {
+                                    console.warn('Frame kamera melebihi batas ukuran 80 KB.');
+                                    largeFrameWarningShown = true;
+                                }
+                                cameraTimer = window.setTimeout(uploadFrame, 200);
+                                return;
+                            }
+                            largeFrameWarningShown = false;
+                            var form = new FormData();
+                            form.append('aksi', 'upload_kamera');
+                            form.append('ruang', room);
+                            form.append('csrf_token', config.csrf);
+                            form.append('frame', blob, 'frame.jpg');
+                            fetch(config.classEndpoint, {
+                                method: 'POST',
+                                body: form,
+                                credentials: 'same-origin',
+                                headers: { 'Accept': 'application/json' }
+                            }).then(function (response) {
+                                if (!response.ok) {
+                                    throw new Error('Server menolak frame kamera.');
+                                }
+                            }).catch(function (error) {
+                                console.warn('Frame kamera tidak terkirim.', error);
+                            }).finally(function () {
+                                if (localStream === stream) {
+                                    cameraTimer = window.setTimeout(uploadFrame, 200);
+                                }
+                            });
+                        }, 'image/jpeg', .48);
+                    };
+                    uploadFrame();
+                }).catch(function (error) {
+                    stopPresenterCamera();
+                    throw error;
+                });
+            });
+        }).catch(function (error) {
+            stopPresenterCamera();
+            showWorldNotice('Kamera tidak dapat dinyalakan: ' + error.message);
+        });
+    }
+
     function updateTimer() {
+        if (config.classMode || presentationPausedAt !== null) {
+            return;
+        }
         var remaining = Math.max(0, Math.ceil((sessionDeadlinePerformance - performance.now()) / 1000));
         var seconds = remaining;
         var minutes = Math.floor(seconds / 60);
@@ -811,7 +1428,7 @@
     }
 
     function finishSession(message) {
-        if (sessionFinishRequested) {
+        if (config.classMode || presentationPausedAt !== null || sessionFinishRequested) {
             return;
         }
         sessionFinishRequested = true;
@@ -912,16 +1529,49 @@
     }
 
     function updateHud() {
+        var currentRoom = currentClassRoom();
+        var nearPodium = nearbyPodiumRoom();
+        var podiumButton = document.getElementById('openPodium');
+        var roomTeacher = ['dosen', 'pembuat_soal', 'admin'].indexOf(config.currentRole) !== -1;
+        if (podiumButton) {
+            podiumButton.hidden = !currentRoom || !roomTeacher;
+        }
+        var handButton = document.getElementById('worldRaiseHand');
+        if (handButton) {
+            handButton.hidden = !handRaised && (!currentRoom || roomTeacher);
+        }
+        if (config.classMode) {
+            var classAction = document.getElementById('worldAction');
+            classAction.hidden = !currentRoom || !roomTeacher;
+            classAction.disabled = !nearPodium;
+            classAction.classList.toggle('is-ready', Boolean(nearPodium));
+            classAction.querySelector('strong').textContent = 'Aksi';
+            classAction.querySelector('span').textContent = '✦';
+            document.getElementById('worldHint').textContent = currentRoom
+                ? (roomTeacher
+                    ? (nearPodium ? 'Tekan tombol Aksi / Spasi atau Podium Mengajar untuk memulai presentasi.' : 'Dekati meja Podium Mengajar untuk memulai presentasi.')
+                    : 'Presentasi LIVE akan terbuka otomatis di ruangan ini.')
+                : 'Jelajahi Gedung Kampus untuk bergabung ke perkuliahan.';
+            document.getElementById('worldHint').classList.add('is-visible');
+            document.getElementById('worldLocation').textContent = locationAt(player.x, player.y);
+            return;
+        }
         var progress = config.total > 0 ? Math.round(config.answered / config.total * 100) : 0;
         document.getElementById('worldProgress').textContent = config.answered;
         document.getElementById('worldProgressBar').style.width = progress + '%';
         var nearby = nearestQuestion();
         var actionButton = document.getElementById('worldAction');
         var hint = document.getElementById('worldHint');
-        actionButton.disabled = !nearby || Boolean(activeQuestion) || isSubmitting;
-        actionButton.classList.toggle('is-ready', Boolean(nearby));
+        var usePodium = Boolean(nearPodium && roomTeacher);
+        actionButton.disabled = (!nearby && !usePodium) || Boolean(activeQuestion) || isSubmitting;
+        actionButton.classList.toggle('is-ready', Boolean(nearby || usePodium));
+        actionButton.querySelector('strong').textContent = usePodium ? 'Podium' : 'Aksi';
+        actionButton.querySelector('span').textContent = usePodium ? '▣' : '✦';
         if (worldNotice && performance.now() < worldNoticeUntil) {
             hint.textContent = worldNotice;
+            hint.classList.add('is-visible');
+        } else if (usePodium) {
+            hint.textContent = 'Tekan tombol Aksi / Spasi atau Podium Mengajar untuk memulai presentasi.';
             hint.classList.add('is-visible');
         } else if (nearby) {
             hint.textContent = 'Tekan Aksi atau Spasi untuk membuka soal ' + nearby.order;
@@ -971,9 +1621,9 @@
             }
             var isSolo = other.is_solo;
             var isTeam = other.is_same_group && !isSolo;
-            var subtitle = isSolo
+            var subtitle = other.role_label || (isSolo
                 ? 'Solo'
-                : (isTeam ? '♧ ' + (other.nama_kelompok || 'Teman Kelompok') : (other.nama_kelompok || 'Pemain lain'));
+                : (isTeam ? '♧ ' + (other.nama_kelompok || 'Teman Kelompok') : (other.nama_kelompok || 'Pemain lain')));
             window.QuizAvatar.drawCharacter(
                 context,
                 other.x,
@@ -982,7 +1632,11 @@
                 other.direction,
                 other.walkTime,
                 other.name,
-                { tone: isSolo ? 'solo' : (isTeam ? 'team' : 'other'), subtitle: subtitle }
+                {
+                    tone: isSolo ? 'solo' : (isTeam ? 'team' : 'other'),
+                    subtitle: subtitle,
+                    handRaised: Boolean(other.hand_raised)
+                }
             );
         });
         drawAvatar(player.x, player.y, config.avatar || {}, player.direction, player.walkTime, config.playerName, true);
@@ -1040,6 +1694,7 @@
     function movePlayer(delta) {
         var horizontal = controls.x + (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
         var vertical = controls.y + (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
+        var roomBeforeMove = handRaised ? currentClassRoom() : null;
         var magnitude = Math.sqrt(horizontal * horizontal + vertical * vertical);
         if (magnitude > 1) {
             horizontal /= magnitude;
@@ -1050,7 +1705,7 @@
         } else if (vertical !== 0) {
             player.direction = vertical < 0 ? 'up' : 'down';
         }
-        if (magnitude > .12 && !activeQuestion) {
+        if (magnitude > .12 && !activeQuestion && !document.getElementById('classPresentationDialog').open) {
             var speed = 210 * delta;
             var nextX = player.x + horizontal * speed;
             var nextY = player.y + vertical * speed;
@@ -1061,6 +1716,9 @@
                 player.y = nextY;
             }
             player.walkTime += delta;
+            if (roomBeforeMove && currentClassRoom() !== roomBeforeMove) {
+                setHandRaised(false);
+            }
         } else {
             player.walkTime = 0;
         }
@@ -1309,14 +1967,19 @@
     }
 
     function remotePlayerKey(participant) {
-        return participant.session_id + ':' + participant.id;
+        return (participant.session_id || 0) + ':' + participant.id;
     }
 
     function positionFormData(action) {
         var data = new FormData();
         data.append('action', action);
         data.append('csrf_token', config.csrf);
-        data.append('sesi_id', String(config.sessionId));
+        if (config.classMode) {
+            data.append('mode', 'kelas');
+        } else {
+            data.append('sesi_id', String(config.sessionId));
+        }
+        data.append('angkat_tangan', handRaised ? '1' : '0');
         if (action === 'sync') {
             data.append('pos_x', String(Math.round(player.x)));
             data.append('pos_y', String(Math.round(player.y)));
@@ -1345,7 +2008,9 @@
                 return;
             }
             if (payload.session_expired) {
-                finishSession('Waktu Habis!');
+                if (!config.classMode) {
+                    finishSession('Waktu Habis!');
+                }
                 return;
             }
             if (Array.isArray(payload.answered_questions)) {
@@ -1406,6 +2071,8 @@
                     current.total = item.total;
                     current.score = item.score;
                     current.personal_score = item.personal_score;
+                    current.hand_raised = Boolean(item.hand_raised);
+                    current.role_label = item.role_label || '';
                 }
                 if (item.session_id === Number(config.sessionId)) {
                     config.players.forEach(function (participant) {
@@ -1489,8 +2156,27 @@
         var playersList = document.getElementById('worldPlayersList');
         var rankingList = document.getElementById('worldRankingList');
         var playersScrollTop = playersList.scrollTop;
-        var rankingScrollTop = rankingList.scrollTop;
         playersList.replaceChildren();
+        if (config.classMode) {
+            addPlayerSectionTitle(playersList, 'Peserta di Gedung Kampus');
+            var classmates = Object.keys(remotePlayers).map(function (key) { return remotePlayers[key]; });
+            classmates.sort(function (left, right) { return left.name.localeCompare(right.name); });
+            classmates.forEach(function (participant) {
+                appendPlayerRow(
+                    playersList,
+                    participant.name + (participant.id === Number(config.playerId) ? ' (Kamu)' : ''),
+                    participant.hand_raised ? '✋ Angkat tangan' : 'Sedang belajar',
+                    'Di kampus',
+                    participant.id === Number(config.playerId) ? 'self' : 'other'
+                );
+            });
+            if (classmates.length === 0) {
+                appendPlayerRow(playersList, config.playerName + ' (Kamu)', 'Mode kelas', 'Di kampus', 'self');
+            }
+            playersList.scrollTop = playersScrollTop;
+            return;
+        }
+        var rankingScrollTop = rankingList.scrollTop;
         rankingList.replaceChildren();
         var seenPlayers = Object.create(null);
         if (config.groupId !== null) {
@@ -1658,6 +2344,10 @@
         var isInteractive = target && (target.tagName === 'BUTTON' || target.tagName === 'A' || target.closest('button, a'));
         if (event.key === 'Escape') {
             var openDialog = document.querySelector('dialog[open]');
+            if (openDialog && openDialog.id === 'classPresentationDialog') {
+                event.preventDefault();
+                return;
+            }
             if (openDialog && openDialog.id !== 'worldCompleteDialog') {
                 openDialog.close();
                 if (openDialog.id === 'worldQuestionDialog') {
@@ -1674,6 +2364,12 @@
             event.preventDefault();
         }
         if (key === ' ' || key === 'enter') {
+            var podiumRoom = nearbyPodiumRoom();
+            if (podiumRoom) {
+                event.preventDefault();
+                openPodiumForRoom(podiumRoom);
+                return;
+            }
             if (!activeQuestion) {
                 openQuestion(nearestQuestion());
             }
@@ -1733,7 +2429,12 @@
     joystick.addEventListener('pointercancel', resetJoystick);
 
     document.getElementById('worldAction').addEventListener('click', function () {
-        openQuestion(nearestQuestion());
+        var nearbyPodium = nearbyPodiumRoom();
+        if (nearbyPodium) {
+            openPodiumForRoom(nearbyPodium);
+        } else {
+            openQuestion(nearestQuestion());
+        }
     });
     document.getElementById('toggleMinimap').addEventListener('click', function () {
         var minimap = document.getElementById('worldMinimap');
@@ -1753,11 +2454,14 @@
         renderPlayerLists();
         document.getElementById('worldPlayersDialog').showModal();
     });
-    document.getElementById('openRanking').addEventListener('click', function () {
-        config.rankingMode = config.rankingMode || 'groups';
-        renderPlayerLists();
-        document.getElementById('worldRankingDialog').showModal();
-    });
+    var rankingButton = document.getElementById('openRanking');
+    if (rankingButton) {
+        rankingButton.addEventListener('click', function () {
+            config.rankingMode = config.rankingMode || 'groups';
+            renderPlayerLists();
+            document.getElementById('worldRankingDialog').showModal();
+        });
+    }
     document.querySelectorAll('[data-ranking-mode]').forEach(function (button) {
         button.addEventListener('click', function () {
             config.rankingMode = button.dataset.rankingMode;
@@ -1774,13 +2478,116 @@
     });
     document.querySelectorAll('dialog').forEach(function (dialog) {
         dialog.addEventListener('click', function (event) {
-            if (event.target === dialog) {
+            if (event.target === dialog && dialog.id !== 'classPresentationDialog') {
                 dialog.close();
                 if (dialog.id === 'worldQuestionDialog') {
                     activeQuestion = null;
                 }
             }
         });
+    });
+    var presentationDialog = document.getElementById('classPresentationDialog');
+    presentationDialog.addEventListener('cancel', function (event) {
+        event.preventDefault();
+    });
+    presentationDialog.addEventListener('close', function () {
+        stopPresenterCamera();
+        stopCameraFramePolling();
+    });
+    document.getElementById('openPodium').addEventListener('click', function () {
+        var room = currentClassRoom();
+        openPodiumForRoom(room);
+    });
+    function endPresentation() {
+        if (!window.confirm('Akhiri presentasi PPT untuk seluruh mahasiswa?')) {
+            return;
+        }
+        var room = presentationDialog.dataset.room || currentClassRoom();
+        if (!room) {
+            return;
+        }
+        stopPresenterCamera();
+        classRequest('tutup_ppt', room, {}).then(function () {
+            presentationDialog.close();
+            lastRenderedSlide = '';
+            if (classStatus[room]) {
+                classStatus[room].podium.is_presenting = false;
+            }
+            pollClassRoom(room);
+        }).catch(function (error) {
+            showWorldNotice(error.message);
+        });
+    }
+    document.getElementById('closePresentation').addEventListener('click', endPresentation);
+    document.getElementById('endPresentation').addEventListener('click', endPresentation);
+    document.getElementById('presentationFiles').addEventListener('change', function () {
+        var room = presentationDialog.dataset.room || currentClassRoom();
+        var files = Array.prototype.slice.call(this.files || []);
+        if (!room || !files.length) {
+            return;
+        }
+        classRequest('upload_materi', room, {}, files).then(function () {
+            this.value = '';
+            lastRenderedSlide = '';
+            pollClassRoom(room);
+        }.bind(this)).catch(function (error) {
+            showWorldNotice(error.message);
+            this.value = '';
+        }.bind(this));
+    });
+    function changeSlide(delta) {
+        var room = presentationDialog.dataset.room || currentClassRoom();
+        var state = room ? classStatus[room] : null;
+        if (!room || !state || !state.podium) {
+            return;
+        }
+        var total = Number(state.podium.total_slides) || pdfPageCounts[(state.podium.files[0] || {}).file] || state.podium.files.length;
+        var slide = Math.max(1, Math.min(total, Number(state.podium.current_slide) + delta));
+        if (slide === Number(state.podium.current_slide)) {
+            return;
+        }
+        classRequest('ganti_slide', room, { slide: slide }).then(function () {
+            lastRenderedSlide = '';
+            pollClassRoom(room);
+        }).catch(function (error) { showWorldNotice(error.message); });
+    }
+    document.getElementById('previousSlide').addEventListener('click', function () { changeSlide(-1); });
+    document.getElementById('nextSlide').addEventListener('click', function () { changeSlide(1); });
+    document.getElementById('toggleCamera').addEventListener('click', function () {
+        var room = presentationDialog.dataset.room || currentClassRoom();
+        var active = Boolean(room && classStatus[room] && classStatus[room].podium.camera_active);
+        if (!room) {
+            return;
+        }
+        if (active) {
+            classRequest('kamera_status', room, { active: 0 }).then(function () {
+                stopPresenterCamera();
+                document.getElementById('toggleCamera').textContent = 'Nyalakan Kamera Wajah';
+                pollClassRoom(room);
+            }).catch(function (error) { showWorldNotice(error.message); });
+        } else {
+            beginPresenterCamera(room);
+        }
+    });
+    document.getElementById('worldRaiseHand').addEventListener('click', function () {
+        setHandRaised(!handRaised);
+        renderPlayerLists();
+    });
+    document.getElementById('raiseHand').addEventListener('click', function () {
+        setHandRaised(!handRaised);
+        renderPlayerLists();
+    });
+    document.getElementById('questionForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        var questionField = document.getElementById('classQuestion');
+        var room = presentationDialog.dataset.room || currentClassRoom();
+        if (!room || !questionField.value.trim()) {
+            return;
+        }
+        classRequest('kirim_pertanyaan', room, { pertanyaan: questionField.value.trim() }).then(function () {
+            questionField.value = '';
+            pollClassRoom(room);
+        }).catch(function (error) { showWorldNotice(error.message); });
     });
     document.getElementById('worldQuestionDialog').addEventListener('close', function () {
         if (activeQuestion) {
@@ -1820,6 +2627,9 @@
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
             synchronizePosition();
+            synchronizeClassStatus();
+        } else {
+            stopCameraFramePolling();
         }
     });
     config.playerId = Number(config.playerId || 0);
@@ -1831,8 +2641,14 @@
     });
     createFurnitureObstacles();
     createPins();
+    if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    setHandRaised(false);
     resizeCanvas();
     renderPlayerLists();
     synchronizePosition();
+    synchronizeClassStatus();
     window.requestAnimationFrame(frame);
 }());

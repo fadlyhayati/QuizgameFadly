@@ -9,6 +9,11 @@ if (empty($_SESSION['akun_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
 
 require_once __DIR__ . "/../Koneksi/koneksi.php";
 require_once __DIR__ . "/../Koneksi/kuis-common.php";
+require_once __DIR__ . "/../Koneksi/podium-migration.php";
+if (!podiumEnsureSchema($conn)) {
+    http_response_code(500);
+    exit("Database podium belum siap.");
+}
 
 function adminEscape($value)
 {
@@ -443,7 +448,7 @@ $logNext = min($logPages, $logPage + 1);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../style.css?v=20261126-2">
+    <link rel="stylesheet" href="../style.css?v=20261203-1">
     <title>Dashboard Admin | Quiz Game</title>
 </head>
 <body class="admin-page">
@@ -651,7 +656,7 @@ $logNext = min($logPages, $logPage + 1);
                                 ?>
                                 <tr>
                                     <td><strong><?= adminEscape($account['name']) ?></strong><small><?= adminEscape($account['email']) ?></small></td>
-                                    <td><span class="admin-role-badge role-<?= adminEscape($account['role']) ?>"><?= adminEscape($account['role']) ?></span></td>
+                                    <td><span class="admin-role-badge role-<?= adminEscape($account['role']) ?>"><?= adminEscape($account['role'] === 'dosen' ? 'Dosen / Pengajar' : ($account['role'] === 'pembuat_soal' ? 'Pembuat Soal' : ucfirst($account['role']))) ?></span></td>
                                     <td><?= adminEscape($account['gender'] ?: '-') ?></td>
                                     <td><strong><?= adminEscape($account['region'] ?: 'Belum diisi') ?></strong><small><?= adminEscape($addressText) ?></small></td>
                                     <td><?= adminEscape($account['group'] ?: 'Belum bergabung') ?></td>
@@ -671,6 +676,7 @@ $logNext = min($logPages, $logPage + 1);
                                                 <select id="role-<?= $account['id'] ?>" name="role">
                                                     <option value="user" <?= $account['role'] === 'user' ? 'selected' : '' ?>>User</option>
                                                     <option value="pembuat_soal" <?= $account['role'] === 'pembuat_soal' ? 'selected' : '' ?>>Pembuat Soal</option>
+                                                    <option value="dosen" <?= $account['role'] === 'dosen' ? 'selected' : '' ?>>Dosen / Pengajar</option>
                                                 </select>
                                                 <button class="admin-role-save" type="submit">Simpan</button>
                                             </form>

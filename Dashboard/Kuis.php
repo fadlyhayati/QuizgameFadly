@@ -7,7 +7,7 @@ if (empty($_SESSION['akun_id'])) {
     exit();
 }
 
-if (($_SESSION['role'] ?? '') !== 'user') {
+if (!in_array(($_SESSION['role'] ?? ''), array('user', 'dosen', 'pembuat_soal', 'admin'), true)) {
     $tujuan = ($_SESSION['role'] ?? '') === 'admin'
         ? "Admin.php"
         : "PembuatSoal.php";
@@ -18,19 +18,41 @@ if (($_SESSION['role'] ?? '') !== 'user') {
 require_once __DIR__ . "/../Koneksi/koneksi.php";
 require_once __DIR__ . "/../Koneksi/kuis-common.php";
 require_once __DIR__ . "/../Koneksi/avatar.php";
+require_once __DIR__ . "/../Koneksi/podium-migration.php";
 
-if (!siapkanTabelPesertaKuis($conn)) {
+if (!siapkanTabelPesertaKuis($conn) || !podiumEnsureSchema($conn)) {
     http_response_code(500);
     exit("Database permainan belum siap.");
 }
 
 $userId = (int) $_SESSION['akun_id'];
+$classMode = isset($_GET['mode']) && $_GET['mode'] === 'kelas';
+$currentRole = (string) ($_SESSION['role'] ?? 'user');
+$classRoomOptions = array('ruang_kelas', 'lab_komputer', 'aula_kampus', 'lab_sains');
+$classRoom = isset($_GET['ruang']) && in_array($_GET['ruang'], $classRoomOptions, true)
+    ? $_GET['ruang']
+    : 'ruang_kelas';
 $sessionId = isset($_GET['sesi']) ? filter_var($_GET['sesi'], FILTER_VALIDATE_INT) : false;
-if ($sessionId === false || $sessionId <= 0) {
+if (!$classMode && ($sessionId === false || $sessionId <= 0)) {
     header("Location: Kelompok.php?notice=session_unavailable");
     exit();
 }
-$sessionId = (int) $sessionId;
+$sessionId = $classMode ? 0 : (int) $sessionId;
+
+if ($classMode) {
+    $sessionStatus = 'berlangsung';
+    $groupId = null;
+    $groupName = 'Mode Kelas • Tanpa Batas Waktu';
+    $participantStatus = 'berlangsung';
+    $timerElapsed = 0;
+    $sessionDeadline = null;
+    $sessionRemaining = 0;
+    $questions = array();
+    $players = array();
+    $answeredQuestions = 0;
+    $totalQuestions = 0;
+    $sharedSession = false;
+} else {
 
 $stmtSession = mysqli_prepare(
     $conn,
@@ -177,6 +199,7 @@ while (mysqli_stmt_fetch($stmtPlayers)) {
     );
 }
 mysqli_stmt_close($stmtPlayers);
+}
 
 $profileNickname = null;
 $profileAvatarJson = null;
@@ -196,7 +219,10 @@ $csrf = escapeKuis(tokenCsrfKuis());
 
 $timerElapsed = max(0, (int) $timerElapsed);
 $worldConfig = array(
-    'sessionId' => $sessionId,
+    'classMode' => $classMode,
+    'classRoom' => $classRoom,
+    'currentRole' => $currentRole,
+    'sessionId' => $classMode ? null : $sessionId,
     'playerId' => $userId,
     'groupId' => $groupId === null ? null : (int) $groupId,
     'groupName' => $groupName,
@@ -214,7 +240,9 @@ $worldConfig = array(
     'answerEndpoint' => '../Koneksi/kuis.php',
     'positionEndpoint' => '../Koneksi/posisi.php',
     'resultUrl' => 'Hasil.php?sesi=' . $sessionId,
-    'exitUrl' => 'Kelompok.php'
+    'exitUrl' => 'Kelompok.php',
+    'classEndpoint' => '../Koneksi/kelas.php',
+    'classExitUrl' => 'Beranda.php'
 );
 $worldJson = json_encode(
     $worldConfig,
@@ -232,7 +260,7 @@ if ($worldJson === false) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#10142b">
-    <link rel="stylesheet" href="../style.css?v=20261126-2">
+    <link rel="stylesheet" href="../style.css?v=20261203-3">
     <title>Arena Kuis | Quiz Game</title>
 </head>
 <body class="world-page">
@@ -243,22 +271,29 @@ if ($worldJson === false) {
         <section class="world-hud world-hud-left" aria-label="Progres permainan">
             <a class="world-brand" href="Beranda.php">Quiz<span>Game</span></a>
             <div class="world-hud-card">
-                <span class="world-hud-label">PROGRES SOAL</span>
-                <strong><span id="worldProgress"><?= $answeredQuestions ?></span><i>/</i><?= $totalQuestions ?></strong>
-                <div class="world-progress-track"><span id="worldProgressBar" style="width: <?= $totalQuestions > 0 ? round($answeredQuestions / $totalQuestions * 100) : 0 ?>%"></span></div>
-                <div class="world-timer"><span class="world-live-dot"></span><span>WAKTU</span><strong id="worldTimer">00:00</strong></div>
+                <?php if ($classMode): ?>
+                    <span class="world-hud-label">PERKULIAHAN</span>
+                    <strong class="class-mode-badge" id="worldTimer">Mode Kelas • Tanpa Batas Waktu</strong>
+                <?php else: ?>
+                    <span class="world-hud-label">PROGRES SOAL</span>
+                    <strong><span id="worldProgress"><?= $answeredQuestions ?></span><i>/</i><?= $totalQuestions ?></strong>
+                    <div class="world-progress-track"><span id="worldProgressBar" style="width: <?= $totalQuestions > 0 ? round($answeredQuestions / $totalQuestions * 100) : 0 ?>%"></span></div>
+                    <div class="world-timer"><span class="world-live-dot"></span><span id="worldTimerLabel">WAKTU</span><strong id="worldTimer">00:00</strong></div>
+                <?php endif; ?>
             </div>
             <button type="button" class="world-sound-button" id="worldSound" aria-pressed="true"><span>♫</span> Suara ON</button>
         </section>
 
         <section class="world-hud world-hud-right" aria-label="Menu permainan">
-            <div class="world-session-chip"><span class="world-live-dot"></span><?= escapeKuis($groupName ?: 'Individu (Solo)') ?> · #<?= $sessionId ?></div>
+            <?php if (!$classMode): ?><div class="world-session-chip"><span class="world-live-dot"></span><?= escapeKuis(($groupName ?: 'Individu (Solo)') . ' · #' . $sessionId) ?></div><?php endif; ?>
             <div class="world-menu-buttons">
                 <button class="world-menu-button" type="button" id="openPlayers"><span>♙</span><b>Pemain</b></button>
-                <button class="world-menu-button" type="button" id="openRanking"><span>★</span><b>Peringkat</b></button>
-                <a class="world-menu-button world-exit-button" href="Kelompok.php"><span>↩</span><b>Keluar</b></a>
+                <?php if (!$classMode): ?><button class="world-menu-button" type="button" id="openRanking"><span>★</span><b>Peringkat</b></button><?php endif; ?>
+                <a class="world-menu-button world-exit-button" href="<?= $classMode ? 'Beranda.php' : 'Kelompok.php' ?>"><span>↩</span><b><?= $classMode ? 'Keluar ke Beranda' : 'Keluar' ?></b></a>
             </div>
         </section>
+        <button type="button" class="world-menu-button teacher-podium-button" id="openPodium" hidden>Podium Mengajar</button>
+        <button type="button" class="world-menu-button world-raise-hand" id="worldRaiseHand">✋ Angkat Tangan</button>
 
         <div class="world-location" id="worldLocation">Halaman Kampus</div>
         <div class="world-interaction-hint" id="worldHint">Dekati Pos Soal lalu tekan <kbd>Spasi</kbd></div>
@@ -280,7 +315,7 @@ if ($worldJson === false) {
             </button>
         </section>
 
-        <dialog class="world-question-dialog" id="worldQuestionDialog" aria-labelledby="worldQuestionTitle">
+        <dialog class="world-question-dialog" id="worldQuestionDialog" aria-labelledby="worldQuestionTitle" <?= $classMode ? 'hidden' : '' ?>>
             <div class="world-dialog-card">
                 <button type="button" class="world-dialog-close" data-close-dialog aria-label="Tutup">×</button>
                 <div class="world-question-meta">
@@ -305,8 +340,8 @@ if ($worldJson === false) {
         <dialog class="world-list-dialog" id="worldPlayersDialog" aria-labelledby="worldPlayersTitle">
             <div class="world-dialog-card">
                 <button type="button" class="world-dialog-close" data-close-dialog aria-label="Tutup">×</button>
-                <p class="world-dialog-eyebrow">SESI #<?= $sessionId ?></p>
-                <h2 id="worldPlayersTitle">Pemain di Sesi</h2>
+                <p class="world-dialog-eyebrow"><?= $classMode ? 'RUANG KELAS' : 'SESI #' . $sessionId ?></p>
+                <h2 id="worldPlayersTitle"><?= $classMode ? 'Peserta di Gedung Kampus' : 'Pemain di Sesi' ?></h2>
                 <div class="world-list-content" id="worldPlayersList"></div>
             </div>
         </dialog>
@@ -334,8 +369,42 @@ if ($worldJson === false) {
             </div>
         </dialog>
 
+        <dialog class="class-presentation-dialog" id="classPresentationDialog" aria-labelledby="classPresentationTitle">
+            <section class="class-presentation-card">
+                <header class="class-presentation-header">
+                    <div><span class="class-live-badge">LIVE</span><h2 id="classPresentationTitle">Materi Presentasi</h2><p id="classPresentationByline"></p></div>
+                    <button type="button" class="presentation-close" id="closePresentation" hidden aria-label="Akhiri presentasi">×</button>
+                </header>
+                <div class="presentation-stage">
+                    <div class="presentation-slide" id="presentationSlide"></div>
+                    <span class="presentation-slide-indicator" id="presentationSlideIndicator" hidden></span>
+                    <video class="presentation-camera presentation-camera-local" id="presentationCameraLocal" autoplay muted playsinline hidden></video>
+                    <img class="presentation-camera" id="presentationCamera" alt="Kamera dosen" hidden>
+                    <img class="presentation-camera presentation-camera-buffer" id="presentationCameraBuffer" alt="" hidden>
+                </div>
+                <div class="presenter-tools" id="presenterTools" hidden>
+                    <label class="presentation-upload">Unggah PPT (PDF / Slide Gambar)<input id="presentationFiles" type="file" accept=".pdf,image/jpeg,image/png,image/webp" multiple></label>
+                    <button type="button" id="previousSlide">Slide Sebelumnya</button><span id="slideCount"></span><button type="button" id="nextSlide">Berikutnya</button>
+                    <button type="button" id="toggleCamera">Nyalakan Kamera Wajah</button>
+                    <button type="button" class="presentation-end-button" id="endPresentation" hidden>Akhiri Presentasi PPT</button>
+                </div>
+                <div class="class-interactions">
+                    <button type="button" class="raise-hand-button" id="raiseHand">✋ Angkat Tangan Kanan</button>
+                    <form id="questionForm"><label for="classQuestion">💬 Tanya Dosen</label><textarea id="classQuestion" maxlength="1000" required placeholder="Tulis pertanyaan..."></textarea><button type="submit">Kirim Pertanyaan</button></form>
+                    <div class="class-interaction-section raised-hands-section">
+                        <strong class="class-interaction-heading">Antrean Angkat Tangan</strong>
+                        <div id="raisedHandsList" class="raised-hands-list" hidden></div>
+                    </div>
+                    <div class="class-interaction-section questions-section">
+                        <strong class="class-interaction-heading">Daftar Pertanyaan Mahasiswa</strong>
+                        <div id="classQuestionList" class="class-question-list"></div>
+                    </div>
+                </div>
+            </section>
+        </dialog>
     </main>
-    <script src="../avatar.js?v=20261126-2" defer></script>
-    <script src="../quiz-world.js?v=20261126-1" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="../avatar.js?v=20261203-2" defer></script>
+    <script src="../quiz-world.js?v=20261203-3" defer></script>
 </body>
 </html>

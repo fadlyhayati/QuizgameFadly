@@ -7,7 +7,7 @@ if (empty($_SESSION['akun_id'])) {
     exit();
 }
 
-if (($_SESSION['role'] ?? '') !== 'pembuat_soal') {
+if (!in_array(($_SESSION['role'] ?? ''), array('pembuat_soal', 'dosen'), true)) {
     $tujuan = ($_SESSION['role'] ?? '') === 'admin'
         ? "Admin.php"
         : "Beranda.php";

@@ -11,6 +11,7 @@ RUN apt-get update \
     && echo "ServerName localhost" >> /etc/apache2/apache2.conf
 
 RUN php -r 'if (!extension_loaded("curl") || !extension_loaded("openssl")) { fwrite(STDERR, "PHP extensions curl and openssl are required.\n"); exit(1); }'
+RUN printf 'upload_max_filesize=16M\npost_max_size=100M\nmax_file_uploads=31\n' > /usr/local/etc/php/conf.d/quizgame-uploads.ini
 
 WORKDIR /var/www/html
 COPY . /var/www/html/

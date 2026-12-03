@@ -23,6 +23,12 @@ if ($aksi === 'login') {
         header("Location: ../navbar.html?error=setup");
         exit();
     }
+    require_once __DIR__ . "/podium-migration.php";
+    if (!podiumEnsureSchema($conn)) {
+        error_log("Gagal menerapkan migrasi podium kelas.");
+        header("Location: ../navbar.html?error=setup");
+        exit();
+    }
 
     try {
         $stmt = mysqli_prepare(

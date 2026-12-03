@@ -46,13 +46,38 @@ function kuisPenggunaSudahBerkelompok($conn, $userId)
     if (!$stmt) {
         throw new mysqli_sql_exception(mysqli_error($conn));
     }
-
     mysqli_stmt_bind_param($stmt, "i", $userId);
     mysqli_stmt_execute($stmt);
     mysqli_stmt_store_result($stmt);
     $sudahAda = mysqli_stmt_num_rows($stmt) > 0;
     mysqli_stmt_close($stmt);
     return $sudahAda;
+}
+
+function kuisTimerDijedaOlehPodium($conn, $sessionId, $userId)
+{
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT 1
+         FROM posisi_pemain pp
+         JOIN kelas_podium kp ON kp.is_presenting = 1 AND (
+             (kp.ruang_key = 'ruang_kelas' AND pp.pos_x BETWEEN 860 AND 1260 AND pp.pos_y BETWEEN 330 AND 780)
+             OR (kp.ruang_key = 'lab_komputer' AND pp.pos_x BETWEEN 1320 AND 1720 AND pp.pos_y BETWEEN 330 AND 780)
+             OR (kp.ruang_key = 'aula_kampus' AND pp.pos_x BETWEEN 870 AND 1300 AND pp.pos_y BETWEEN 1070 AND 1570)
+             OR (kp.ruang_key = 'lab_sains' AND pp.pos_x BETWEEN 1340 AND 1630 AND pp.pos_y BETWEEN 1070 AND 1570)
+         )
+         WHERE pp.sesi_id = ? AND pp.user_id = ? AND pp.updated_at >= NOW() - INTERVAL 90 SECOND
+         LIMIT 1"
+    );
+    if (!$stmt) {
+        throw new mysqli_sql_exception(mysqli_error($conn));
+    }
+    mysqli_stmt_bind_param($stmt, 'ii', $sessionId, $userId);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_store_result($stmt);
+    $paused = mysqli_stmt_num_rows($stmt) > 0;
+    mysqli_stmt_close($stmt);
+    return $paused;
 }
 
 if ($isAjax) {
@@ -573,7 +598,8 @@ if (
         if (!$timerQuestionFound || $timerSessionStatus !== 'berlangsung') {
             kuisJsonResponse(409, array('error' => 'Sesi atau soal sudah tidak aktif.'));
         }
-        if ($timerSessionRemaining !== null && (int) $timerSessionRemaining <= 0) {
+        if ($timerSessionRemaining !== null && (int) $timerSessionRemaining <= 0 &&
+            !kuisTimerDijedaOlehPodium($conn, $sessionId, $userId)) {
             kuisJsonResponse(409, array('error' => 'Waktu sesi sudah habis.', 'completed' => true));
         }
 
@@ -660,6 +686,11 @@ if (
             mysqli_rollback($conn);
             kuisJsonResponse(404, array('error' => 'Sesi tidak ditemukan.'));
         }
+        $finishPausedByPresentation = kuisTimerDijedaOlehPodium($conn, $sessionId, $userId);
+        if ($finishPausedByPresentation) {
+            mysqli_rollback($conn);
+            kuisJsonResponse(422, array('error' => 'Timer dijeda selama dosen presentasi.'));
+        }
         $stmtFinishProgress = mysqli_prepare(
             $conn,
             "SELECT (SELECT COUNT(*) FROM sesi_kuis_soal WHERE sesi_kuis_id = ?),
@@ -677,6 +708,7 @@ if (
         mysqli_stmt_close($stmtFinishProgress);
         if (
             $finishSessionStatus === 'berlangsung' &&
+            !$finishPausedByPresentation &&
             ($finishRemaining === null || (int) $finishRemaining > 0) &&
             ((int) $finishQuestionTotal === 0 || (int) $finishAnsweredTotal < (int) $finishQuestionTotal)
         ) {
@@ -772,7 +804,8 @@ if (
             mysqli_rollback($conn);
             kuisJsonResponse(409, array('error' => 'Sesi sudah selesai.', 'completed' => true));
         }
-        if ($answerSessionRemaining !== null && (int) $answerSessionRemaining <= 0) {
+        $answerPausedByPresentation = kuisTimerDijedaOlehPodium($conn, $sessionId, $userId);
+        if ($answerSessionRemaining !== null && (int) $answerSessionRemaining <= 0 && !$answerPausedByPresentation) {
             mysqli_rollback($conn);
             kuisJsonResponse(409, array('error' => 'Waktu sesi sudah habis.', 'completed' => true));
         }
@@ -1011,6 +1044,9 @@ if (
         mysqli_stmt_close($stmtCount);
 
         $completed = (int) $totalQuestions > 0 && (int) $totalAnswers >= (int) $totalQuestions;
+        if ($completed && $answerPausedByPresentation) {
+            $completed = false;
+        }
         if ($completed) {
             $stmtFinishParticipants = mysqli_prepare(
                 $conn,

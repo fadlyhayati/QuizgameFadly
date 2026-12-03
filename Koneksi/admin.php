@@ -53,7 +53,7 @@ $newRole = isset($_POST['role']) && is_string($_POST['role']) ? $_POST['role'] :
 if ($targetId === false || $targetId <= 0) {
     alihkanAdmin('invalid_user', $search);
 }
-if (!in_array($newRole, array('user', 'pembuat_soal'), true)) {
+if (!in_array($newRole, array('user', 'pembuat_soal', 'dosen'), true)) {
     alihkanAdmin('invalid_role', $search);
 }
 if ((int) $targetId === $adminId) {
