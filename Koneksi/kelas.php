@@ -67,10 +67,10 @@ session_write_close();
 require_once __DIR__ . '/koneksi.php';
 
 $roomBoundsByKey = array(
-    'ruang_kelas' => array(860, 330, 1260, 780),
-    'lab_komputer' => array(1320, 330, 1720, 780),
-    'aula_kampus' => array(870, 1070, 1300, 1570),
-    'lab_sains' => array(1340, 1070, 1630, 1570)
+    'ruang_kelas' => array(620, 300, 1620, 1150),
+    'lab_komputer' => array(1800, 300, 2800, 1150),
+    'aula_kampus' => array(620, 1420, 1620, 2470),
+    'lab_sains' => array(1800, 1420, 2800, 2470)
 );
 $roomBounds = $roomBoundsByKey[$room];
 

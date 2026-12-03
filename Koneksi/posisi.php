@@ -74,7 +74,7 @@ $direction = isset($_POST['arah']) && is_string($_POST['arah']) ? $_POST['arah']
 $handRaised = isset($_POST['angkat_tangan']) && $_POST['angkat_tangan'] === '1' ? 1 : 0;
 if (
     $action === 'sync' &&
-    ($posX === false || $posX < 0 || $posX > 3600 || $posY === false || $posY < 0 || $posY > 2400 ||
+    ($posX === false || $posX < 0 || $posX > 4600 || $posY === false || $posY < 0 || $posY > 3400 ||
         !in_array($direction, array('up', 'down', 'left', 'right'), true))
 ) {
     posisiJsonResponse(422, array('error' => 'Posisi pemain tidak valid.'));
@@ -99,10 +99,10 @@ if ($classMode) {
     }
     if ($handRaised === 1) {
         $teachingRooms = array(
-            array(860, 330, 1260, 780),
-            array(1320, 330, 1720, 780),
-            array(870, 1070, 1300, 1570),
-            array(1340, 1070, 1630, 1570)
+            array(620, 300, 1620, 1150),
+            array(1800, 300, 2800, 1150),
+            array(620, 1420, 1620, 2470),
+            array(1800, 1420, 2800, 2470)
         );
         $insideTeachingRoom = false;
         foreach ($teachingRooms as $bounds) {
@@ -225,13 +225,13 @@ if ($role !== 'user') {
     }
     $presenting = false;
     if ($action === 'sync' && $currentSessionRemaining !== null && (int) $currentSessionRemaining <= 0) {
-        $roomKey = $posX >= 860 && $posX <= 1260 && $posY >= 330 && $posY <= 780
+        $roomKey = $posX >= 620 && $posX <= 1620 && $posY >= 300 && $posY <= 1150
             ? 'ruang_kelas'
-            : ($posX >= 1320 && $posX <= 1720 && $posY >= 330 && $posY <= 780
+            : ($posX >= 1800 && $posX <= 2800 && $posY >= 300 && $posY <= 1150
                 ? 'lab_komputer'
-                : ($posX >= 870 && $posX <= 1300 && $posY >= 1070 && $posY <= 1570
+                : ($posX >= 620 && $posX <= 1620 && $posY >= 1420 && $posY <= 2470
                     ? 'aula_kampus'
-                    : ($posX >= 1340 && $posX <= 1630 && $posY >= 1070 && $posY <= 1570
+                    : ($posX >= 1800 && $posX <= 2800 && $posY >= 1420 && $posY <= 2470
                         ? 'lab_sains'
                         : '')));
         if ($roomKey !== '') {

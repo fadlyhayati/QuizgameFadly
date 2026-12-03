@@ -16,7 +16,8 @@
                     <span>PRATINJAU KARAKTER</span>
                     <div class="avatar-preview-controls" role="group" aria-label="Arah pratinjau avatar">
                         <button type="button" class="is-selected" data-avatar-facing="down" aria-pressed="true">Depan</button>
-                        <button type="button" data-avatar-facing="right" aria-pressed="false">Samping</button>
+                        <button type="button" data-avatar-facing="left" aria-pressed="false">Kiri</button>
+                        <button type="button" data-avatar-facing="right" aria-pressed="false">Kanan</button>
                         <button type="button" data-avatar-facing="up" aria-pressed="false">Belakang</button>
                     </div>
                     <button class="avatar-randomize-button" type="button" data-avatar-randomize>Acak Avatar</button>

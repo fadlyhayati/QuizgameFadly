@@ -8,6 +8,7 @@ var tombolLihatPassword = document.querySelector('.toggle-password');
 var pesanLogin = document.querySelector('#loginMessage');
 var formDaftar = document.querySelector('#registerForm');
 var pesanDaftar = document.querySelector('#registerMessage');
+var tombolGoogle = document.querySelectorAll('.google-auth-button');
 var registrationFields = document.querySelector('#registrationFields');
 var otpPanel = document.querySelector('#otpPanel');
 var otpEmail = document.querySelector('#otpEmail');
@@ -69,6 +70,22 @@ tombolDaftar.forEach(function (tombol) {
     tombol.addEventListener('click', function (event) {
         event.preventDefault();
         bukaModalDaftar();
+    });
+});
+
+tombolGoogle.forEach(function (tombol) {
+    tombol.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        var form = tombol.closest('form');
+        if (form) {
+            form.querySelectorAll('.login-message, .google-auth-message').forEach(function (pesan) {
+                pesan.textContent = '';
+                pesan.hidden = true;
+                pesan.style.display = '';
+            });
+        }
+        window.location.assign(tombol.href);
     });
 });
 

@@ -82,12 +82,12 @@
     var width = 0;
     var height = 0;
     var pixelRatio = 1;
-    var worldWidth = 3600;
-    var worldHeight = 2400;
+    var worldWidth = 4600;
+    var worldHeight = 3400;
     var tileSize = 48;
     var player = {
-        x: config.classMode ? 1750 + (Number(config.playerId) % 8) * 13 : 1800,
-        y: config.classMode ? 1785 + (Math.floor(Number(config.playerId) / 8) % 4) * 14 : 2040,
+        x: config.classMode ? 1710 + (Number(config.playerId) % 6 - 3) * 25 : 2300,
+        y: config.classMode ? 2910 : 3150,
         direction: 'up',
         walkTime: 0
     };
@@ -124,27 +124,66 @@
     var activeCameraBuffer = 0;
     var lastRenderedSlide = '';
     var pdfPageCounts = Object.create(null);
-    var building = { x: 800, y: 260, width: 2000, height: 1460 };
-    var mainDoor = { x: 1800, width: 280, open: 0 };
+    var building = { x: 500, y: 220, width: 3600, height: 2600 };
+    var mainDoor = { x: 1710, width: 220, open: 0 };
+    var mainHallway = { x: 620, y: 1150, width: 3380, height: 270 };
+    var lobbyHallway = { x: 1620, y: 1150, width: 180, height: 1670 };
     var rooms = [
-        { x: 860, y: 330, width: 400, height: 450, title: 'Ruang Kelas', color: '#b7936d', doorSide: 'south', doorOpen: 0 },
-        { x: 1320, y: 330, width: 400, height: 450, title: 'Lab Komputer', color: '#7fa5b5', doorSide: 'south', doorOpen: 0 },
-        { x: 1780, y: 330, width: 400, height: 450, title: 'Perpustakaan', color: '#9e83ad', doorSide: 'south', doorOpen: 0 },
-        { x: 2240, y: 330, width: 400, height: 450, title: 'Kantin', color: '#c69a72', doorSide: 'south', doorOpen: 0 },
-        { x: 870, y: 1070, width: 430, height: 500, title: 'Aula Kampus', color: '#9b8ab1', doorSide: 'north', doorOpen: 0 },
-        { x: 1340, y: 1070, width: 290, height: 500, title: 'Lab Sains', color: '#8aab9a', doorSide: 'north', doorOpen: 0 },
-        { x: 1980, y: 1070, width: 430, height: 500, title: 'Mushola', color: '#8fae9a', doorSide: 'north', doorOpen: 0 }
+        { x: 620, y: 300, width: 1000, height: 850, title: 'Ruang Kelas', color: '#b7936d', doorSide: 'south', doorOpen: 0 },
+        { x: 1800, y: 300, width: 1000, height: 850, title: 'Lab Komputer', color: '#7fa5b5', doorSide: 'south', doorOpen: 0 },
+        { x: 2920, y: 300, width: 1080, height: 850, title: 'Perpustakaan', color: '#9e83ad', doorSide: 'south', doorOpen: 0 },
+        { x: 2920, y: 1420, width: 1080, height: 480, title: 'Kantin', color: '#c69a72', doorSide: 'north', doorOpen: 0 },
+        { x: 620, y: 1420, width: 1000, height: 1050, title: 'Aula Kampus', color: '#9b8ab1', doorSide: 'north', doorOpen: 0 },
+        { x: 1800, y: 1420, width: 1000, height: 1050, title: 'Lab Sains', color: '#8aab9a', doorSide: 'north', doorOpen: 0 },
+        { x: 2920, y: 1930, width: 1080, height: 480, title: 'Mushola', color: '#8fae9a', doorSide: 'south', doorOpen: 0 }
     ];
     var trees = [
-        [250, 360], [500, 530], [330, 930], [560, 1450], [650, 1910],
-        [3020, 360], [3290, 620], [3120, 1120], [3330, 1570],
-        [2930, 1950], [650, 2260], [1050, 2240], [2700, 2200], [3170, 2240]
+        [180, 360], [300, 620], [160, 1100], [300, 1700], [250, 2350],
+        [4300, 350], [4400, 850], [4300, 1300], [4400, 1900],
+        [4250, 2500], [700, 3100], [1150, 3200], [3000, 3150], [3900, 3150]
     ];
     var obstacles = trees.map(function (tree) {
         return { x: tree[0], y: tree[1], radius: 25 };
     });
     var furnitureObstacles = [];
-    var benchPositions = [[420, 1100], [3130, 1020], [1250, 2110], [2400, 2110]];
+    var benchPositions = [[380, 1450], [4300, 1450], [800, 3300], [3800, 3300]];
+
+    function seatingLayout(room) {
+        if (room.title === 'Ruang Kelas' || room.title === 'Lab Komputer') {
+            return {
+                rows: 5,
+                xOffsets: [125, 315, 685, 875],
+                yOffset: 315,
+                rowGap: 100,
+                deskWidth: 70,
+                deskHeight: 24,
+                chairOffsetX: 24,
+                chairOffsetY: 32
+            };
+        }
+        if (room.title === 'Lab Sains') {
+            return {
+                rows: 5,
+                xOffsets: [125, 315, 685, 875],
+                yOffset: 340,
+                rowGap: 115,
+                deskWidth: 70,
+                deskHeight: 24,
+                chairOffsetX: 30,
+                chairOffsetY: 40
+            };
+        }
+        if (room.title === 'Aula Kampus') {
+            return {
+                rows: 4,
+                xOffsets: [95, 230, 365, 635, 770, 905],
+                yOffset: 390,
+                rowGap: 150,
+                chairOnly: true
+            };
+        }
+        return null;
+    }
 
     function addFurnitureRect(x, y, width, height) {
         furnitureObstacles.push({ x: x, y: y, width: width, height: height });
@@ -152,21 +191,17 @@
 
     function createFurnitureObstacles() {
         rooms.forEach(function (room) {
-            if (room.title === 'Ruang Kelas') {
-                for (var desk = 0; desk < 4; desk += 1) {
-                    addFurnitureRect(
-                        room.x + 52 + (desk % 2) * 145,
-                        room.y + 165 + Math.floor(desk / 2) * 65,
-                        65,
-                        22
-                    );
-                }
-            } else if (room.title === 'Lab Komputer') {
-                for (var station = 0; station < 4; station += 1) {
-                    var sx = room.x + 43 + (station % 2) * 150;
-                    var sy = room.y + 158 + Math.floor(station / 2) * 72;
-                    addFurnitureRect(sx, sy, 65, 22);
-                    addFurnitureRect(sx + 20, sy - 16, 34, 21);
+            var layout = seatingLayout(room);
+            if (layout && !layout.chairOnly) {
+                for (var row = 0; row < layout.rows; row += 1) {
+                    layout.xOffsets.forEach(function (xOffset) {
+                        addFurnitureRect(
+                            room.x + xOffset,
+                            room.y + layout.yOffset + row * layout.rowGap,
+                            layout.deskWidth,
+                            layout.deskHeight
+                        );
+                    });
                 }
             } else if (room.title === 'Perpustakaan') {
                 for (var shelf = 0; shelf < 3; shelf += 1) {
@@ -174,15 +209,6 @@
                 }
                 addFurnitureRect(room.x + 130, room.y + 136, 65, 22);
                 addFurnitureRect(room.x + 220, room.y + 136, 65, 22);
-            } else if (room.title === 'Aula Kampus') {
-                for (var seat = 0; seat < 4; seat += 1) {
-                    addFurnitureRect(room.x + 48 + (seat % 2) * 145, room.y + 170 + Math.floor(seat / 2) * 55, 74, 20);
-                }
-            } else if (room.title === 'Lab Sains') {
-                for (var bench = 0; bench < 3; bench += 1) {
-                    addFurnitureRect(room.x + 42 + (bench % 2) * 145, room.y + 170 + Math.floor(bench / 2) * 66, 75, 25);
-                    addFurnitureRect(room.x + 56 + (bench % 2) * 145, room.y + 154 + Math.floor(bench / 2) * 66, 22, 16);
-                }
             } else if (room.title === 'Kantin') {
                 addFurnitureRect(room.x + 45, room.y + 90, 72, 26);
                 addFurnitureRect(room.x + 140, room.y + 90, 72, 26);
@@ -297,8 +323,8 @@
         context.lineWidth = 110;
         context.lineCap = 'round';
         context.beginPath();
-        context.moveTo(1800, worldHeight);
-        context.lineTo(1800, building.y + building.height + 16);
+        context.moveTo(mainDoor.x, worldHeight);
+        context.lineTo(mainDoor.x, building.y + building.height + 16);
         context.stroke();
         context.strokeStyle = 'rgba(255, 242, 205, .2)';
         context.lineWidth = 3;
@@ -313,8 +339,8 @@
         context.beginPath();
         context.moveTo(building.x - 120, building.y + building.height + 75);
         context.lineTo(building.x + building.width + 120, building.y + building.height + 75);
-        context.moveTo(building.x + building.width / 2, building.y + building.height + 75);
-        context.lineTo(building.x + building.width / 2, worldHeight);
+        context.moveTo(mainDoor.x, building.y + building.height + 75);
+        context.lineTo(mainDoor.x, worldHeight);
         context.stroke();
         context.restore();
         context.save();
@@ -370,20 +396,21 @@
         context.fillStyle = '#d5c9ad';
         context.fillRect(building.x + 18, building.y + 18, building.width - 36, building.height - 36);
         context.fillStyle = '#8d806d';
-        context.fillRect(825, 800, 1950, 240);
-        context.fillRect(1650, 1018, 300, 685);
+        context.fillRect(mainHallway.x, mainHallway.y, mainHallway.width, mainHallway.height);
+        context.fillRect(lobbyHallway.x, lobbyHallway.y, lobbyHallway.width, lobbyHallway.height);
+        context.fillRect(building.x + 22, 2470, building.width - 44, building.y + building.height - 2470 - 22);
         context.fillStyle = 'rgba(255,255,255,.17)';
-        context.fillRect(840, 810, 1920, 8);
-        context.fillRect(1660, 1035, 8, 650);
+        context.fillRect(mainHallway.x + 15, mainHallway.y + 12, mainHallway.width - 30, 8);
+        context.fillRect(lobbyHallway.x + lobbyHallway.width / 2 - 4, lobbyHallway.y + 15, 8, lobbyHallway.height - 30);
         context.fillStyle = '#fff0d3';
         context.font = '800 18px system-ui, sans-serif';
         context.textAlign = 'center';
         context.fillText('GEDUNG KAMPUS', building.x + building.width / 2, building.y + 34);
         context.fillStyle = '#f0dfc0';
         context.font = '700 11px system-ui, sans-serif';
-        context.fillText('KORIDOR UTAMA', 1430, 930);
+        context.fillText('KORIDOR UTAMA', mainHallway.x + 350, mainHallway.y + 135);
         context.save();
-        context.translate(1810, 1350);
+        context.translate(lobbyHallway.x + lobbyHallway.width / 2, lobbyHallway.y + lobbyHallway.height - 350);
         context.rotate(-Math.PI / 2);
         context.fillText('LOBI GEDUNG', 0, 0);
         context.restore();
@@ -454,22 +481,35 @@
         context.textAlign = 'center';
         context.fillText(room.title, room.x + room.width / 2, room.y + 46);
 
-        if (room.title === 'Ruang Kelas') {
-            for (var desk = 0; desk < 4; desk += 1) {
-                var dx = room.x + 52 + (desk % 2) * 145;
-                var dy = room.y + 165 + Math.floor(desk / 2) * 65;
-                drawDesk(dx, dy, '#927054');
-            }
-        } else if (room.title === 'Lab Komputer') {
-            for (var station = 0; station < 4; station += 1) {
-                var sx = room.x + 43 + (station % 2) * 150;
-                var sy = room.y + 158 + Math.floor(station / 2) * 72;
-                drawDesk(sx, sy, '#557184');
-                context.fillStyle = '#273748';
-                roundRect(context, sx + 20, sy - 16, 34, 21, 4);
-                context.fill();
-                context.fillStyle = '#79c9dd';
-                context.fillRect(sx + 24, sy - 12, 26, 12);
+        var layout = seatingLayout(room);
+        if (layout) {
+            var deskColor = room.title === 'Ruang Kelas'
+                ? '#927054'
+                : (room.title === 'Lab Komputer' ? '#557184' : '#668879');
+            for (var row = 0; row < layout.rows; row += 1) {
+                layout.xOffsets.forEach(function (xOffset) {
+                    var seatX = room.x + xOffset;
+                    var seatY = room.y + layout.yOffset + row * layout.rowGap;
+                    if (layout.chairOnly) {
+                        drawChair(seatX + 23, seatY + 13, '#776b8d');
+                        return;
+                    }
+                    drawDesk(seatX, seatY, deskColor);
+                    drawChair(seatX + layout.chairOffsetX, seatY + layout.chairOffsetY, '#5e5147');
+                    if (room.title === 'Lab Komputer') {
+                        context.fillStyle = '#273748';
+                        roundRect(context, seatX + 18, seatY + 2, 34, 19, 4);
+                        context.fill();
+                        context.fillStyle = '#79c9dd';
+                        context.fillRect(seatX + 22, seatY + 5, 26, 12);
+                    } else if (room.title === 'Lab Sains') {
+                        context.fillStyle = '#d8eee4';
+                        context.beginPath();
+                        context.arc(seatX + 27, seatY + 9, 6, 0, Math.PI * 2);
+                        context.arc(seatX + 53, seatY + 9, 5, 0, Math.PI * 2);
+                        context.fill();
+                    }
+                });
             }
         } else if (room.title === 'Perpustakaan') {
             for (var shelf = 0; shelf < 3; shelf += 1) {
@@ -484,21 +524,6 @@
             }
             drawDesk(room.x + 130, room.y + 136, '#816653');
             drawDesk(room.x + 220, room.y + 136, '#816653');
-        } else if (room.title === 'Aula Kampus') {
-            for (var seat = 0; seat < 4; seat += 1) {
-                drawDesk(room.x + 48 + (seat % 2) * 145, room.y + 170 + Math.floor(seat / 2) * 55, '#776b8d');
-            }
-        } else if (room.title === 'Lab Sains') {
-            for (var bench = 0; bench < 3; bench += 1) {
-                var bx = room.x + 42 + (bench % 2) * 145;
-                var by = room.y + 170 + Math.floor(bench / 2) * 66;
-                drawDesk(bx, by, '#668879');
-                context.fillStyle = '#d8eee4';
-                context.beginPath();
-                context.arc(bx + 25, by - 7, 7, 0, Math.PI * 2);
-                context.arc(bx + 48, by - 7, 5, 0, Math.PI * 2);
-                context.fill();
-            }
         } else if (room.title === 'Kantin') {
             drawDesk(room.x + 45, room.y + 90, '#9b6849');
             drawDesk(room.x + 140, room.y + 90, '#9b6849');
@@ -616,6 +641,22 @@
         context.restore();
     }
 
+    function drawChair(x, y, color) {
+        context.save();
+        context.fillStyle = 'rgba(24, 24, 27, .18)';
+        roundRect(context, x + 2, y + 5, 24, 20, 4);
+        context.fill();
+        context.fillStyle = color;
+        roundRect(context, x + 2, y, 20, 7, 3);
+        context.fill();
+        roundRect(context, x, y + 8, 24, 9, 3);
+        context.fill();
+        context.fillStyle = 'rgba(31, 35, 38, .72)';
+        context.fillRect(x + 3, y + 16, 3, 7);
+        context.fillRect(x + 18, y + 16, 3, 7);
+        context.restore();
+    }
+
     function collidesAt(x, y) {
         var radius = 12;
         if (x < radius || y < radius || x > worldWidth - radius || y > worldHeight - radius) {
@@ -689,12 +730,12 @@
 
     function createPins() {
         var outdoorSpots = [
-            [350, 800], [3210, 820], [650, 1810],
-            [2940, 1810], [1200, 2200], [2300, 2290]
+            [400, 800], [4200, 1000], [400, 2000],
+            [4300, 2200], [1100, 3000], [3500, 3100]
         ];
         var corridorSpots = [
-            [1050, 920], [1450, 920], [2220, 920],
-            [2570, 920], [1800, 1130], [1800, 1450]
+            [1050, 1285], [2200, 1285], [3300, 1285],
+            [1710, 1600], [1710, 2200], [1450, 2600]
         ];
         var roomCounts = rooms.map(function () { return 0; });
         questionPins = config.questions.map(function (question, index) {
@@ -703,13 +744,25 @@
             var y;
             if (zone < rooms.length) {
                 var room = rooms[zone];
-                var sideInset = room.title === 'Lab Sains' ? 38 : 40;
-                var roomSpots = [
-                    [room.x + sideInset, room.y + 125],
-                    [room.x + room.width - sideInset, room.y + 125],
-                    [room.x + sideInset, room.y + room.height - 48],
-                    [room.x + room.width - sideInset, room.y + room.height - 48]
-                ];
+                var roomSpots;
+                if (podiumRoomKeyForTitle(room.title)) {
+                    roomSpots = [
+                        [room.x + 42, room.y + 220],
+                        [room.x + room.width - 42, room.y + 220],
+                        [room.x + 42, room.y + room.height - 55],
+                        [room.x + room.width - 42, room.y + room.height - 55]
+                    ];
+                } else if (room.title === 'Perpustakaan') {
+                    roomSpots = [
+                        [room.x + 100, room.y + 285], [room.x + room.width - 55, room.y + 285],
+                        [room.x + 100, room.y + room.height - 55], [room.x + room.width - 55, room.y + room.height - 55]
+                    ];
+                } else {
+                    roomSpots = [
+                        [room.x + 38, room.y + room.height - 45], [room.x + room.width - 38, room.y + room.height - 45],
+                        [room.x + 100, room.y + room.height - 45], [room.x + room.width - 100, room.y + room.height - 45]
+                    ];
+                }
                 var roomSpot = roomSpots[roomCounts[zone]++ % roomSpots.length];
                 x = roomSpot[0];
                 y = roomSpot[1];
@@ -779,14 +832,15 @@
         mapContext.fillStyle = '#456f57';
         mapContext.fillRect(0, 0, minimap.width, minimap.height);
         mapContext.fillStyle = '#b89d70';
-        mapContext.fillRect((building.x + building.width / 2 - 55) * scaleX, building.y + building.height * scaleY, 110 * scaleX, (worldHeight - building.y - building.height) * scaleY);
+        mapContext.fillRect((mainDoor.x - 55) * scaleX, (building.y + building.height) * scaleY, 110 * scaleX, (worldHeight - building.y - building.height) * scaleY);
         mapContext.fillStyle = '#61666d';
         mapContext.fillRect(building.x * scaleX, building.y * scaleY, building.width * scaleX, building.height * scaleY);
         mapContext.fillStyle = '#d1c5a7';
         mapContext.fillRect((building.x + 18) * scaleX, (building.y + 18) * scaleY, (building.width - 36) * scaleX, (building.height - 36) * scaleY);
         mapContext.fillStyle = '#8d806d';
-        mapContext.fillRect(825 * scaleX, 800 * scaleY, 1950 * scaleX, 240 * scaleY);
-        mapContext.fillRect(1650 * scaleX, 1018 * scaleY, 300 * scaleX, 685 * scaleY);
+        mapContext.fillRect(mainHallway.x * scaleX, mainHallway.y * scaleY, mainHallway.width * scaleX, mainHallway.height * scaleY);
+        mapContext.fillRect(lobbyHallway.x * scaleX, lobbyHallway.y * scaleY, lobbyHallway.width * scaleX, lobbyHallway.height * scaleY);
+        mapContext.fillRect((building.x + 22) * scaleX, 2470 * scaleY, (building.width - 44) * scaleX, (building.y + building.height - 2470 - 22) * scaleY);
         rooms.forEach(function (room) {
             mapContext.fillStyle = room.color;
             mapContext.fillRect(room.x * scaleX, room.y * scaleY, room.width * scaleX, room.height * scaleY);
@@ -844,10 +898,14 @@
             }
         }
         if (
-            (x >= 825 && x <= 2775 && y >= 800 && y <= 1040) ||
-            (x >= 1650 && x <= 1950 && y >= 1018 && y <= 1703)
+            (x >= mainHallway.x && x <= mainHallway.x + mainHallway.width &&
+                y >= mainHallway.y && y <= mainHallway.y + mainHallway.height) ||
+            (x >= lobbyHallway.x && x <= lobbyHallway.x + lobbyHallway.width &&
+                y >= lobbyHallway.y && y <= lobbyHallway.y + lobbyHallway.height) ||
+            (x >= building.x && x <= building.x + building.width && y >= 2470 && y <= building.y + building.height)
         ) {
-            return x >= 1650 && x <= 1950 && y > 1040 ? 'Lobi Gedung' : 'Koridor Gedung';
+            return x >= lobbyHallway.x && x <= lobbyHallway.x + lobbyHallway.width &&
+                y > mainHallway.y + mainHallway.height ? 'Lobi Gedung' : 'Koridor Gedung';
         }
         if (x >= building.x && x <= building.x + building.width && y >= building.y && y <= building.y + building.height) {
             return 'Gedung Kampus';
@@ -1648,22 +1706,30 @@
         rooms.forEach(function (room) {
             var doorX = room.x + room.width / 2;
             var doorY = room.doorSide === 'north' ? room.y + 8 : room.y + room.height - 8;
-            var occupied = player.x > room.x + 16 && player.x < room.x + room.width - 16
+            var occupants = 0;
+            var nearThreshold = false;
+            var playerInside = player.x > room.x + 16 && player.x < room.x + room.width - 16
                 && player.y > room.y + 16 && player.y < room.y + room.height - 16;
+            var playerDoorX = player.x - doorX;
+            var playerDoorY = player.y - doorY;
+            if (playerInside) {
+                occupants += 1;
+            }
+            nearThreshold = playerDoorX * playerDoorX + playerDoorY * playerDoorY <= 100 * 100;
             Object.keys(remotePlayers).forEach(function (key) {
                 var other = remotePlayers[key];
                 var otherInside = other.x > room.x + 16 && other.x < room.x + room.width - 16
                     && other.y > room.y + 16 && other.y < room.y + room.height - 16;
                 var nearDoorX = other.x - doorX;
                 var nearDoorY = other.y - doorY;
-                if (otherInside || nearDoorX * nearDoorX + nearDoorY * nearDoorY <= 84 * 84) {
-                    occupied = true;
+                if (otherInside) {
+                    occupants += 1;
+                }
+                if (nearDoorX * nearDoorX + nearDoorY * nearDoorY <= 100 * 100) {
+                    nearThreshold = true;
                 }
             });
-            var dx = player.x - doorX;
-            var dy = player.y - doorY;
-            var nearDoor = dx * dx + dy * dy <= 84 * 84;
-            var target = occupied || nearDoor ? 1 : 0;
+            var target = nearThreshold || (occupants > 0 && occupants < 20) ? 1 : 0;
             var step = Math.min(1, delta * 3.8);
             room.doorOpen += (target - room.doorOpen) * step;
             if (Math.abs(target - room.doorOpen) < .01) {

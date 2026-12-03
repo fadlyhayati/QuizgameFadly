@@ -61,10 +61,10 @@ function kuisTimerDijedaOlehPodium($conn, $sessionId, $userId)
         "SELECT 1
          FROM posisi_pemain pp
          JOIN kelas_podium kp ON kp.is_presenting = 1 AND (
-             (kp.ruang_key = 'ruang_kelas' AND pp.pos_x BETWEEN 860 AND 1260 AND pp.pos_y BETWEEN 330 AND 780)
-             OR (kp.ruang_key = 'lab_komputer' AND pp.pos_x BETWEEN 1320 AND 1720 AND pp.pos_y BETWEEN 330 AND 780)
-             OR (kp.ruang_key = 'aula_kampus' AND pp.pos_x BETWEEN 870 AND 1300 AND pp.pos_y BETWEEN 1070 AND 1570)
-             OR (kp.ruang_key = 'lab_sains' AND pp.pos_x BETWEEN 1340 AND 1630 AND pp.pos_y BETWEEN 1070 AND 1570)
+             (kp.ruang_key = 'ruang_kelas' AND pp.pos_x BETWEEN 620 AND 1620 AND pp.pos_y BETWEEN 300 AND 1150)
+             OR (kp.ruang_key = 'lab_komputer' AND pp.pos_x BETWEEN 1800 AND 2800 AND pp.pos_y BETWEEN 300 AND 1150)
+             OR (kp.ruang_key = 'aula_kampus' AND pp.pos_x BETWEEN 620 AND 1620 AND pp.pos_y BETWEEN 1420 AND 2470)
+             OR (kp.ruang_key = 'lab_sains' AND pp.pos_x BETWEEN 1800 AND 2800 AND pp.pos_y BETWEEN 1420 AND 2470)
          )
          WHERE pp.sesi_id = ? AND pp.user_id = ? AND pp.updated_at >= NOW() - INTERVAL 90 SECOND
          LIMIT 1"

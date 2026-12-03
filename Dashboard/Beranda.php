@@ -163,7 +163,7 @@ $notices = array(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../style.css?v=20261203-1">
+    <link rel="stylesheet" href="../style.css?v=20261203-4">
     <title>Beranda Pemain | Quiz Game</title>
 </head>
 <body class="player-page">
@@ -291,7 +291,7 @@ $notices = array(
         </section>
         <?php require __DIR__ . "/AvatarModal.php"; ?>
     </main>
-    <script src="../avatar.js?v=20261203-1" defer></script>
+    <script src="../avatar.js?v=20261203-3" defer></script>
     <?php if ($lengkapiProfilGoogle): ?>
         <div class="login-modal" id="googleProfileModal" role="dialog" aria-modal="true" aria-labelledby="googleProfileTitle">
             <section class="login-box register-box">

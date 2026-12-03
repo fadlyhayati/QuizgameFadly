@@ -192,7 +192,7 @@ $message = isset($notices[$notice]) ? $notices[$notice] : null;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../style.css?v=20261126-2">
+    <link rel="stylesheet" href="../style.css?v=20261203-4">
     <title>Kelompok | Quiz Game</title>
 </head>
 <body class="player-page">
@@ -348,6 +348,6 @@ $message = isset($notices[$notice]) ? $notices[$notice] : null;
         <?php endif; ?>
         <?php require __DIR__ . "/AvatarModal.php"; ?>
     </main>
-    <script src="../avatar.js?v=20261126-2" defer></script>
+    <script src="../avatar.js?v=20261203-3" defer></script>
 </body>
 </html>

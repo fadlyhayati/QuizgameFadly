@@ -260,7 +260,7 @@ if ($worldJson === false) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#10142b">
-    <link rel="stylesheet" href="../style.css?v=20261203-3">
+    <link rel="stylesheet" href="../style.css?v=20261203-4">
     <title>Arena Kuis | Quiz Game</title>
 </head>
 <body class="world-page">
@@ -404,7 +404,7 @@ if ($worldJson === false) {
         </dialog>
     </main>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script src="../avatar.js?v=20261203-2" defer></script>
-    <script src="../quiz-world.js?v=20261203-3" defer></script>
+    <script src="../avatar.js?v=20261203-3" defer></script>
+    <script src="../quiz-world.js?v=20261203-4" defer></script>
 </body>
 </html>
